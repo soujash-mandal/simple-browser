@@ -40,6 +40,8 @@ final class VideoPlayerPage: BarView {
   var onSound: () -> Void = {} { didSet { screen.onSound = onSound } } // When it may have started or stopped
   var target: NSView { full == nil ? screen : self } // What gets the keys
   var hasSound: Bool { screen.hasSound }
+  var isMuted: Bool { screen.isMuted }
+  func mute() { screen.mute() }
 
   init(_ video: SavedVideo) {
     self.video = video
@@ -337,7 +339,8 @@ final class VideoScreen: BarView, AVPictureInPictureControllerDelegate {
     }
   }
 
-  private func mute() { player?.isMuted.toggle() }
+  var isMuted: Bool { player?.isMuted == true }
+  func mute() { player?.isMuted.toggle() }
   private func setVolume(_ new: Double) {
     guard let player else { return }
     player.volume = Float(min(1, max(0, new)))

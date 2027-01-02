@@ -114,7 +114,7 @@ enum PrivateFile {
     save()
   }
 
-  func remove(_ url: URL) { drop(url); save() }
+  func remove(_ url: URL) { drop(url); ClosedTabs.forget(url); save() }
 
   func removeAll() {
     visits = [:]

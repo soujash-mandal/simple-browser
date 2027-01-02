@@ -14,7 +14,7 @@ mac/build.sh
 open "mac/build/Simple Browser.app"
 ```
 
-It starts empty. Type a web address, such as `example.com`, or words to search for, and press Return. Searches go to [DuckDuckGo](https://duckduckgo.com), unless you choose Google, Bing or Brave Search in Settings. The logo of the one you use shows in the address bar when what you type is a search. An empty tab shows your own shortcuts, up to 12. Click **Add Shortcut** to add a site or a folder, such as Social or Shopping, drag one to move it, and use its three dots to edit or remove it. Folders are large cards below the sites, as in the App Library of an iPhone. Click one of the large icons on it to open that site, or anywhere else on it to open the folder on a piece of glass, with up to 12 sites. Click beside it or press Esc to close it. What is under the mouse grows a little, and gives way when you press it. With Reduce Motion on in macOS, only its colour changes. Where the window has no room for the cards, folders are as small as a site. Drag a site onto a folder to put it in, or off the glass to take it out. A shortcut has the large icon that its site has for phones, from your next visit on. Until then it has the small one, or the first letter of its name if you haven't been there. Nothing is added by itself. The house in the top bar brings you back there from any page, and starts it afresh if you are there already. A speaker on a tab shows that it is playing sound. With many tabs only their icons show, and when those don't fit either, scroll over them to see the rest.
+It starts empty. Type a web address, such as `example.com`, or words to search for, and press Return. Searches go to [DuckDuckGo](https://duckduckgo.com), unless you choose Google, Bing or Brave Search in Settings. The logo of the one you use shows in the address bar when what you type is a search. An empty tab shows your own shortcuts, up to 12. Click **Add Shortcut** to add a site or a folder, such as Social or Shopping, drag one to move it, and use its three dots to edit or remove it. Folders are large cards below the sites, as in the App Library of an iPhone. Click one of the large icons on it to open that site, or anywhere else on it to open the folder on a piece of glass, with up to 12 sites. Click beside it or press Esc to close it. What is under the mouse grows a little, and gives way when you press it. With Reduce Motion on in macOS, only its colour changes. Where the window has no room for the cards, folders are as small as a site. Drag a site onto a folder to put it in, or off the glass to take it out. A shortcut has the large icon that its site has for phones, from your next visit on. Until then it has the small one, or the first letter of its name if you haven't been there. Nothing is added by itself. The house in the top bar brings you back there from any page, and starts it afresh if you are there already. A speaker on a tab shows that it is playing sound. Click it to mute the tab, and again for the sound. With many tabs only their icons show, and when those don't fit either, scroll over them to see the rest.
 
 | Shortcut | Action |
 | --- | --- |
@@ -27,6 +27,8 @@ It starts empty. Type a web address, such as `example.com`, or words to search f
 | Cmd+click on a tab | Add it to the selected ones, or leave it out |
 | Cmd+Option+Right and Cmd+Option+Left, or Ctrl+Tab and Ctrl+Shift+Tab | Next and previous tab |
 | Cmd+1 to Cmd+8 | Go to that tab, Cmd+9 to the last one |
+| Cmd+Shift+T | Open the last closed tab or window again |
+| Option+T | Go to an open tab of any window |
 | Cmd+Shift+H | Home |
 | Cmd+L | Address bar |
 | Cmd+Return in the address bar | Open or search in a new tab |
@@ -47,6 +49,14 @@ It starts empty. Type a web address, such as `example.com`, or words to search f
 | Option+D | Show the qualities to download, or save the one chosen in Settings |
 
 The button with three dots at the top right has most of these in a menu, and opens the folder with your downloads.
+
+## Finding and reopening tabs
+
+**Option+T** shows the open tabs of all windows, the ones you used last first. Return goes to the first one, so Option+T and Return takes you back to the tab you came from. Type some words of a name or address to find another, and choose with the arrow keys or a click. Esc or Option+T closes the list.
+
+**Cmd+Shift+T** opens the tab you closed last, in its old place and with its pages to go back to. Press it again for the one before. A window that you closed comes back with all its tabs. **Recently Closed** has the last ten, in the menu with three dots, in the History menu, and below the tabs when they are at the left or right. They are kept only until you quit the app or clear the history.
+
+With the tabs at the left or right, a tab with a video or music also has a button under the mouse that plays or pauses it, without going to the tab.
 
 ## Settings
 

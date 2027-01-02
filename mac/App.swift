@@ -96,6 +96,7 @@ import AppKit
   func clear(since start: Date?) {
     browsers.flatMap(\.tabs).forEach { $0.isCleared = true }
     SavedWindow.forget()
+    ClosedTabs.forget()
     if let start { return History.shared.remove(since: start) }
     History.shared.removeAll()
     NewTabs.forget()
@@ -105,6 +106,7 @@ import AppKit
 
   /// Fills in the latest pages each time a History menu opens.
   func menuNeedsUpdate(_ menu: NSMenu) {
+    if menu.title == ClosedTabs.name { return ClosedTabs.fill(menu, for: browsers.first { $0.window === NSApp.mainWindow } ?? browsers.last) }
     menu.items.filter { $0.action == #selector(openFromMenu) }.forEach(menu.removeItem)
     let place = menu.indexOfItem(withTarget: nil, andAction: #selector(Browser.openHistory(_:))) + 2 // Below Show All History and the line
     for visit in History.shared.recent().prefix(10).reversed() {
@@ -115,6 +117,13 @@ import AppKit
       item.image = SiteIcon.known(for: visit.url)
       menu.insertItem(item, at: place)
     }
+  }
+
+  private func makeClosedItem() -> NSMenuItem {
+    let menu = NSMenu(title: ClosedTabs.name), holder = NSMenuItem(title: ClosedTabs.name, action: nil, keyEquivalent: "")
+    menu.delegate = self
+    holder.submenu = menu
+    return holder
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
@@ -183,6 +192,7 @@ import AppKit
       item("New Window", #selector(newWindow(_:)), "n"),
       .separator(),
       history,
+      makeClosedItem(),
       item("Save to Collection", #selector(Browser.savePage(_:)), "d"),
       item("Bookmark This Page", #selector(Browser.toggleBookmark(_:)), "d", [.command, .shift]),
       item("Hide Bookmarks Bar", #selector(Browser.toggleBookmarksBar(_:)), "b", [.command, .shift]),
@@ -255,6 +265,7 @@ import AppKit
         item("Save to Collection", #selector(Browser.savePage(_:)), "d"),
         item("Bookmark This Page", #selector(Browser.toggleBookmark(_:)), "d", [.command, .shift]),
         item("Close Tab", #selector(Browser.closeTab(_:)), "w"),
+        item("Reopen Closed Tab", #selector(Browser.reopenClosedTab(_:)), "t", [.command, .shift]),
       ]),
       ("Edit", [
         item("Undo", Selector(("undo:")), "z"),
@@ -290,12 +301,14 @@ import AppKit
         item("Show All History", #selector(Browser.openHistory(_:)), "y"),
         .separator(),
         .separator(),
+        makeClosedItem(),
         item("Clear History…", #selector(clearHistory(_:)), ""),
       ]),
       ("Window", [
         item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
         item("Zoom", #selector(NSWindow.performZoom(_:)), ""),
         .separator(),
+        item("Go to Open Tab…", #selector(Browser.searchTabs(_:)), "t", .option),
         item("Next Tab", #selector(Browser.nextTab(_:)), "\t", .control),
         item("Previous Tab", #selector(Browser.previousTab(_:)), "\t", [.control, .shift]),
       ] + tabArrows + tabKeys),

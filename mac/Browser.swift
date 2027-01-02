@@ -27,6 +27,8 @@ import WebKit
   var crashed: Date? // When its page last did
   var stopped = "" // The ad site that the page tried to go to
   var videos: [String: Video] = [:] // One for each frame that has one
+  var tracks: [String: Track] = [:] { didSet { view.playing = track?.playing } } // The same for what its tab can play or pause
+  var used = Date.distantPast // When it was last in front
   let download = VideoDownload()
   weak var browser: Browser?
   var watching: [NSKeyValueObservation] = []
@@ -40,6 +42,13 @@ import WebKit
   var ownPage: OwnPage? { OwnPage(saved?.address ?? page.url) }
 
   var hasSound: Bool { own == nil ? sound?.isPlaying == true : (own?.view as? CollectionsView)?.hasSound == true }
+
+  /// A video from Collections has a player of its own.
+  var isMuted: Bool { own == nil ? sound?.isMuted == true : (own?.view as? CollectionsView)?.player?.isMuted == true }
+  func toggleMute() { if let own { (own.view as? CollectionsView)?.player?.mute() } else { sound?.isMuted.toggle() } }
+
+  /// The one that plays, or else the one heard of last.
+  var track: Track? { tracks.values.max { a, b in a.playing == b.playing ? a.heard < b.heard : b.playing } }
 
   /// The one the video tools are for.
   var video: Video? {
@@ -106,6 +115,15 @@ private final class PageView: WKWebView, Painted {
 /// Lets the menu have Ctrl+Tab, Ctrl+Shift+Tab, Cmd+Option+Left and Right, and Cmd+1 to Cmd+9 before the page, which could keep them.
 final class BrowserWindow: NSWindow {
   private static let digits: Set<UInt16> = [18, 19, 20, 21, 23, 22, 26, 28, 25, 83, 84, 85, 86, 87, 88, 89, 91, 92] // 1 to 9, also on the number pad
+
+  /// Option+T, which would type a † otherwise.
+  static func isTabSearch(_ event: NSEvent) -> Bool {
+    event.type == .keyDown && event.modifierFlags.intersection([.command, .shift, .option, .control]) == .option && event.charactersIgnoringModifiers?.lowercased() == "t"
+  }
+  override func sendEvent(_ event: NSEvent) {
+    if BrowserWindow.isTabSearch(event), let browser = delegate as? Browser { return browser.searchTabs(nil) }
+    super.sendEvent(event)
+  }
 
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
@@ -347,6 +365,8 @@ final class BrowserWindow: NSWindow {
     tab.sound = PageSound(tab.page) { [weak self] in self?.update() }
     tab.view.onSelect = { [weak self, weak tab] in if let tab { self?.select(tab) } }
     tab.view.onClose = { [weak self, weak tab] in if let tab { self?.closeTogether(tab) } }
+    tab.view.onMute = { [weak self, weak tab] in tab?.toggleMute(); self?.update() }
+    tab.view.onPlay = { [weak tab] in if let tab { Media.togglePlay(in: tab) } }
     tabs.append(tab)
     strip.tabs = tabs.map(\.view)
     Plugins.opened(tab)
@@ -362,6 +382,8 @@ final class BrowserWindow: NSWindow {
     let old = active
     if old !== tab, let full = old?.page.window, full !== window { full.cancelOperation(nil) } // Or its video stays over this tab
     active = tab
+    old?.used = Date()
+    tab.used = Date()
     Plugins.selected(tab, after: old)
     suggestions.hide()
     row.address.abortEditing()
@@ -410,6 +432,7 @@ final class BrowserWindow: NSWindow {
     var saved = SavedTab(old)
     if old.isCleared { saved.state = nil }
     (tab.saved, tab.icon, tab.iconSite, tab.opener, tab.isAsked) = (saved, old.icon, old.iconSite, old.opener, old.isAsked)
+    tab.sound?.isMuted = old.sound?.isMuted == true
     moveTab(tabs.count - 1, to: index)
     select(tab)
     close(old)
@@ -433,7 +456,31 @@ final class BrowserWindow: NSWindow {
   /// With the others that are picked. The active one goes last, so that none of them comes to the front and loads.
   private func closeTogether(_ tab: Tab) {
     let views = strip.together(with: tab.view), all = tabs.filter { views.contains($0.view) }
-    (all.filter { $0 !== active } + all.filter { $0 === active }).forEach(close)
+    for tab in all.filter({ $0 !== active }) + all.filter({ $0 === active }) {
+      if tabs.count > 1 { ClosedTabs.add(tab, in: self) } // The last one counts as the window
+      close(tab)
+    }
+  }
+
+  @objc func reopenClosedTab(_ sender: Any?) { ClosedTabs.reopen(in: self) }
+
+  /// It loads as it is selected, as after an update.
+  func reopen(_ saved: SavedTab, icon: NSImage?, at index: Int?) {
+    let tab = addTab(makeConfiguration(), inFront: false)
+    (tab.saved, tab.icon, tab.iconSite, tab.isAsked) = (saved, icon, saved.address?.host ?? "", true)
+    if let index, index < tabs.count - 1 { moveTab(tabs.count - 1, to: index) }
+    window.makeKeyAndOrderFront(nil)
+    select(tab)
+  }
+
+  /// Over this window, for the tabs of all. Not over a question or a video that fills the screen.
+  @objc func searchTabs(_ sender: Any?) {
+    guard window.attachedSheet == nil, active.page.window === window else { return }
+    suggestions.hide()
+    panel.hide()
+    picker.hide()
+    sitePanel.hide()
+    TabSearch.shared.open(over: self)
   }
 
   private func moveTab(_ from: Int, to: Int) {
@@ -510,7 +557,7 @@ final class BrowserWindow: NSWindow {
       fitOwnView(tab)
       let own = tab.ownPage, title = own?.title ?? tab.saved?.title ?? tab.page.title ?? ""
       tab.view.address = (tab.saved?.address ?? tab.page.url).map { ($0.host ?? "") + $0.path } ?? ""
-      tab.view.show(!title.isEmpty ? title : (tab.saved?.address ?? tab.page.url)?.host ?? "New Tab", icon: tab.isEmpty ? Style.logo : own?.icon ?? tab.icon, selected: tab === active, hasSound: tab.hasSound)
+      tab.view.show(!title.isEmpty ? title : (tab.saved?.address ?? tab.page.url)?.host ?? "New Tab", icon: tab.isEmpty ? Style.logo : own?.icon ?? tab.icon, selected: tab === active, hasSound: tab.hasSound, isMuted: tab.isMuted)
       tab.view.line.isHidden = tab === active || index + 1 == tabs.count || tabs[index + 1] === active
       tab.page.isHidden = tab !== active || tab.isEmpty || !tab.error.isEmpty || tab.own != nil
     }
@@ -1027,6 +1074,7 @@ final class BrowserWindow: NSWindow {
     case #selector(goForward): active.page.canGoForward
     case #selector(copyForAI): hasSite
     case #selector(closeTab): showCloseState(item)
+    case #selector(reopenClosedTab): !ClosedTabs.all.isEmpty
     case #selector(savePage): webPage != nil
     case #selector(toggleBookmark): showBookmarkState(item)
     case #selector(toggleBookmarksBar): showBarState(item)
@@ -1171,6 +1219,7 @@ final class BrowserWindow: NSWindow {
     tab.press = nil
     tab.isFollowing = false
     tab.videos = [:]
+    tab.tracks = [:]
     remember(tab, loaded: true)
     let site = page.url?.host ?? ""
     if site != tab.iconSite { tab.icon = nil } // Keep it within a site, so it doesn't flicker
@@ -1215,6 +1264,7 @@ final class BrowserWindow: NSWindow {
     tab.dismissSheet()
     PageFullScreen.close(page)
     tab.videos = [:]
+    tab.tracks = [:]
     if isAgain || tab.request?.httpMethod ?? "GET" != "GET" {
       tab.error = "The page crashed. Reload to try again."
       tab.typed = url.absoluteString
@@ -1247,7 +1297,7 @@ final class BrowserWindow: NSWindow {
 
   func windowDidMove(_ notification: Notification) { suggestions.hide() }
   func windowDidResignKey(_ notification: Notification) { suggestions.pause() }
-  func windowDidBecomeKey(_ notification: Notification) { resumeSuggestions(); showUpdate(); Plugins.focused(self) }
+  func windowDidBecomeKey(_ notification: Notification) { resumeSuggestions(); showUpdate(); Plugins.focused(self); active?.used = Date() }
   func windowWillEnterFullScreen(_ notification: Notification) { suggestions.hide(); panel.hide(); picker.hide(); sitePanel.hide() }
 
   func windowDidResize(_ notification: Notification) {
@@ -1266,6 +1316,7 @@ final class BrowserWindow: NSWindow {
   }
 
   func windowWillClose(_ notification: Notification) {
+    ClosedTabs.add(self)
     onClosing()
     Plugins.closed(self)
     suggestions.hide()

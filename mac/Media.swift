@@ -22,6 +22,9 @@ import WebKit
   static func setSpeed(_ speed: Double, in tab: Tab) async -> Bool { await run("setSpeed(\(speed))", in: tab) }
   static func toggleFloat(in tab: Tab) async -> Bool { await run("toggleFloat()", in: tab) }
 
+  /// For the button on a tab. Also music, and a video that is small or hidden, as on YouTube Music.
+  static func togglePlay(in tab: Tab) { if let track = tab.track { tab.page.evaluateJavaScript("togglePlay()", in: track.frame, in: world) } }
+
   private static func run(_ script: String, in tab: Tab) async -> Bool { await ask(script, in: tab) { $0 as? Bool } ?? false }
 
   private static func ask<T: Sendable>(_ script: String, in tab: Tab, _ read: @escaping @MainActor (Any) -> T?) async -> T? {
@@ -64,6 +67,13 @@ struct Video {
   let heard = Date()
 }
 
+/// What a tab can play or pause, in one of its frames.
+struct Track {
+  let frame: WKFrameInfo
+  let playing: Bool
+  let heard = Date()
+}
+
 private final class MediaHandler: NSObject, WKScriptMessageHandler {
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     guard let info = message.body as? [String: Any], let id = info["id"] as? String,
@@ -82,6 +92,21 @@ private final class MediaHandler: NSObject, WKScriptMessageHandler {
     } else {
       tab.videos[id] = nil
     }
+    if let track = info["track"] as? String {
+      tab.tracks[id] = Track(frame: message.frameInfo, playing: track == "playing")
+      expire(id, of: tab)
+    } else {
+      tab.tracks[id] = nil
+    }
     browser.showVideoTools()
+  }
+
+  /// As above. But a tab behind is silent until something changes, so there it stays.
+  private func expire(_ id: String, of tab: Tab) {
+    let heard = tab.tracks[id]?.heard
+    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak tab] in
+      guard let tab, let heard, tab.tracks[id]?.heard == heard else { return }
+      if tab.browser?.active === tab { tab.tracks[id] = nil } else { self.expire(id, of: tab) }
+    }
   }
 }

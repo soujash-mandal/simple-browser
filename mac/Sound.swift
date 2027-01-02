@@ -19,6 +19,20 @@ final class PageSound: NSObject {
 
   var isPlaying: Bool { isKnown && page.value(forKey: PageSound.key) as? Bool == true }
 
+  private static let mute = Selector(("_setPageMuted:")), muted = Selector(("_mediaMutedState"))
+  var canMute: Bool { page.responds(to: PageSound.mute) && page.responds(to: PageSound.muted) }
+
+  /// The whole page, also after it goes to another one. The camera and microphone have bits of their own in there.
+  var isMuted: Bool {
+    get { canMute && state & 1 != 0 }
+    set {
+      guard canMute, newValue != isMuted else { return }
+      let set = unsafeBitCast(page.method(for: PageSound.mute), to: (@convention(c) (WKWebView, Selector, UInt) -> Void).self)
+      set(page, PageSound.mute, newValue ? state | 1 : state & ~1)
+    }
+  }
+  private var state: UInt { unsafeBitCast(page.method(for: PageSound.muted), to: (@convention(c) (WKWebView, Selector) -> UInt).self)(page, PageSound.muted) }
+
   override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
     DispatchQueue.main.async { [onChange] in onChange() }
   }

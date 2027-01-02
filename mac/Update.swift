@@ -60,6 +60,15 @@ struct SavedTab: Codable {
   }
 }
 
+extension SavedTab {
+  /// Also of one that hasn't loaded since the app opened.
+  @MainActor static func of(_ tab: Tab) -> SavedTab {
+    var saved = tab.saved ?? SavedTab(tab)
+    if tab.isCleared { saved.state = nil }
+    return saved
+  }
+}
+
 /// The windows, kept in a file from the moment the app quits until it opens again: for an update, and always if someone wants their last tabs back.
 struct SavedWindow: Codable {
   var frame: CGRect? // None in full screen
@@ -67,15 +76,11 @@ struct SavedWindow: Codable {
   var active = 0
   var tabs: [SavedTab]
 
-  @MainActor private init(_ browser: Browser) {
+  @MainActor init(_ browser: Browser) {
     isFullScreen = browser.window.styleMask.contains(.fullScreen)
     if !isFullScreen { frame = browser.window.frame }
     active = browser.tabs.firstIndex { $0 === browser.active } ?? 0
-    tabs = browser.tabs.map { tab in
-      var saved = tab.saved ?? SavedTab(tab)
-      if tab.isCleared { saved.state = nil }
-      return saved
-    }
+    tabs = browser.tabs.map(SavedTab.of)
   }
 
   @MainActor private static var file: URL? { History.shared.folder?.appendingPathComponent("windows.json") }

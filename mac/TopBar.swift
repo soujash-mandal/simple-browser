@@ -374,9 +374,9 @@ final class UpdateButton: IconButton {
   }
 }
 
-/// A plus after the last tab. At a side it is a row as wide as the tabs, with its name, and its key under the mouse.
-final class NewTabButton: IconButton {
-  private let icon = NSImageView(), name = label("New Tab", 12, wraps: false), key = label("⌘T", 12, color: Style.onGlass, wraps: false)
+/// A plus after the last tab. At a side it is a row as wide as the tabs, with its name, and its key under the mouse. So is what was closed.
+final class RowButton: IconButton {
+  private let icon = NSImageView(), name: NSTextField, key: NSTextField
   var isRow = false {
     didSet {
       imagePosition = isRow ? .noImage : .imageOnly
@@ -385,10 +385,12 @@ final class NewTabButton: IconButton {
     }
   }
 
-  init(_ browser: Browser) {
-    super.init("plus", "New Tab", browser, #selector(Browser.newTab(_:)))
+  init(_ symbol: String, _ text: String, _ keys: String, _ target: AnyObject, _ action: Selector) {
+    name = label(text, 12, wraps: false)
+    key = label(keys, 12, color: Style.onGlass, wraps: false)
+    super.init(symbol, text, target, action)
     title = "" // Else macOS writes "Button" when there is no image
-    setAccessibilityLabel("New Tab")
+    setAccessibilityLabel(text)
     icon.image = image
     [icon, name, key].forEach { $0.setAccessibilityElement(false); addSubview($0) } // The button says it
     repaint()
@@ -472,6 +474,7 @@ final class ZoomRow: BarView {
 private final class CloseButton: IconButton {
   static let side: CGFloat = 20, around: CGFloat = 5
   private let light = CALayer()
+  var isPlain = false { didSet { if isPlain != oldValue { repaint() } } } // Only a sign, without a click of its own
 
   override func layout() {
     super.layout()
@@ -479,7 +482,14 @@ private final class CloseButton: IconButton {
   }
   override func paint() {
     if light.superlayer == nil { light.cornerRadius = 6; layer?.insertSublayer(light, at: 0) }
-    light.backgroundColor = hovered || pressed ? (pressed ? Style.buttonPressed : Style.buttonHover).cgColor : nil
+    light.backgroundColor = !isPlain && (hovered || pressed) ? (pressed ? Style.buttonPressed : Style.buttonHover).cgColor : nil
+  }
+
+  func show(_ symbol: String, _ label: String) {
+    guard toolTip != label else { return }
+    image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+    toolTip = label
+    setAccessibilityLabel(label)
   }
 }
 
@@ -537,11 +547,13 @@ private final class ArrowButton: IconButton {
 final class TabView: BarView {
   let title = NSTextField(labelWithString: "New Tab")
   let icon = NSImageView()
-  let sound = NSImageView() // While the page makes sound
+  private(set) var sound: NSButton! // While the page makes sound, or is muted
+  private(set) var play: NSButton! // At a side, under the mouse
+  var playing: Bool? { didSet { if playing != oldValue { showPlay() } } } // None without a video or music
   let line = BarView(Style.border) // Between two tabs that are not selected
   var address = "" // For the search at a side
   var onSelect: () -> Void = {}
-  var onClose: () -> Void = {}
+  var onClose: () -> Void = {}, onMute: () -> Void = {}, onPlay: () -> Void = {}
   private var close: CloseButton!
   private(set) var selected = false { didSet { if selected != oldValue { showState(); strip?.needsLayout = true } } }
   private var hovered = false { didSet { if hovered != oldValue { showState() } } }
@@ -560,12 +572,14 @@ final class TabView: BarView {
     title.font = .systemFont(ofSize: 12)
     title.lineBreakMode = .byTruncatingTail
     close = CloseButton("xmark", "Close Tab", self, #selector(closeClicked), size: 9)
-    sound.image = NSImage(systemSymbolName: "speaker.wave.2.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .medium))
+    sound = CloseButton("speaker.wave.2.fill", "Mute Tab", self, #selector(soundClicked), size: 11)
+    play = CloseButton("play.fill", "Play", self, #selector(playClicked), size: 11)
     sound.contentTintColor = Style.text
+    play.contentTintColor = Style.text
     sound.isHidden = true
     inside.clipsToBounds = true
     inside.autoresizingMask = [.width, .height]
-    [plate, inside, icon, title, sound, close, line].forEach(addSubview)
+    [plate, inside, icon, title, play, sound, close, line].forEach(addSubview)
     setAccessibilityElement(true)
     setAccessibilityRole(.radioButton)
     inside.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -575,15 +589,16 @@ final class TabView: BarView {
 
   static let noIcon = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
 
-  func show(_ text: String, icon image: NSImage?, selected: Bool, hasSound: Bool) {
+  func show(_ text: String, icon image: NSImage?, selected: Bool, hasSound: Bool, isMuted: Bool) {
     icon.image = image ?? TabView.noIcon
     icon.contentTintColor = Style.dim
     if title.stringValue != text { title.stringValue = text; strip?.needsLayout = true } // It may now be found, or no longer
     self.selected = selected
     if hovered { needsDisplay = true } // The line beside it may come or go
-    if sound.isHidden == hasSound { sound.isHidden = !hasSound; needsLayout = true }
+    if sound.isHidden == (hasSound || isMuted) { sound.isHidden.toggle(); needsLayout = true }
+    (sound as? CloseButton)?.show(isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", isMuted ? "Unmute Tab" : "Mute Tab")
     toolTip = text
-    setAccessibilityLabel(hasSound ? "\(text), playing sound" : text)
+    setAccessibilityLabel(isMuted ? "\(text), muted" : hasSound ? "\(text), playing sound" : text)
     setAccessibilityValue(selected)
   }
 
@@ -593,6 +608,11 @@ final class TabView: BarView {
     close.contentTintColor = title.textColor
     needsLayout = true
     needsDisplay = true
+  }
+
+  private func showPlay() {
+    (play as? CloseButton)?.show(playing == true ? "pause.fill" : "play.fill", playing == true ? "Pause" : "Play")
+    needsLayout = true
   }
 
   /// Also after the tabs have moved under a mouse that stands still.
@@ -613,12 +633,15 @@ final class TabView: BarView {
     var right = close.frame.minX
     isNarrow = right - left < 40 // Then the sound icon takes the place of the site's icon
     icon.isHidden = isNarrow && !sound.isHidden
-    sound.frame = isNarrow ? icon.frame : NSRect(x: right - 18, y: middle - 9, width: 18, height: 18)
-    if close.isHidden {
-      right = max(left, bounds.width - gap - Style.gap)
-      if !isNarrow { sound.frame.origin.x = right - 18 }
+    if close.isHidden { right = max(left, bounds.width - gap - Style.gap) }
+    let isPlayHidden = !position.isSide || !hovered || playing == nil || isNarrow
+    play.isHidden = isPlayHidden
+    (sound as? CloseButton)?.isPlain = isNarrow
+    if isNarrow { sound.frame = icon.frame }
+    for (button, hides) in [(sound!, isNarrow || sound.isHidden), (play!, isPlayHidden)] where !hides { // Each a little wider than its sign, for the click
+      button.frame = NSRect(x: right - 9 - reach / 2, y: middle - reach / 2, width: reach, height: reach)
+      right -= 18 + Style.gap / 2
     }
-    if !isNarrow, !sound.isHidden { right = sound.frame.minX - Style.gap / 2 }
     title.frame = NSRect(x: left, y: middle - height / 2, width: max(0, right - left), height: height)
     title.isHidden = isSmall || title.frame.width < 12 // Not half a letter
     line.frame = position.isSide ? .zero : NSRect(x: bounds.width - 1, y: middle - 8, width: 1, height: 16)
@@ -644,7 +667,7 @@ final class TabView: BarView {
   override var mouseDownCanMoveWindow: Bool { false }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   /// The close button takes up most of a narrow tab, so there it only closes the tab if the mouse doesn't drag it.
-  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : (isNarrow ? nil : close.hitTest(convert(point, from: superview))) ?? self }
+  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : (isNarrow ? nil : [close, sound, play].lazy.compactMap { [self] in $0?.hitTest(convert(point, from: superview)) }.first) ?? self }
   private func isOnClose(_ event: NSEvent) -> Bool { close.frame.contains(convert(event.locationInWindow, from: nil)) }
   override func mouseDown(with event: NSEvent) {
     let keys = event.modifierFlags.intersection([.shift, .command])
@@ -668,11 +691,14 @@ final class TabView: BarView {
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu(), count = strip?.together(with: self).count ?? 1
     menu.addItem(ActionItem(count > 1 ? "Close \(count) Tabs" : "Close Tab") { [weak self] in self?.onClose() })
+    if count == 1, !sound.isHidden, let text = sound.toolTip { menu.addItem(ActionItem(text) { [weak self] in self?.onMute() }) }
     return menu
   }
   private var strip: TabStrip? { superview?.superview as? TabStrip }
   override func accessibilityPerformPress() -> Bool { onSelect(); return true }
   @objc private func closeClicked() { onClose() }
+  @objc private func soundClicked() { onMute() }
+  @objc private func playClicked() { onPlay() }
 }
 
 /// Where the tabs are in the window. Away from the top, the address row takes their place beside the window buttons.
@@ -841,13 +867,15 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   private let row = BarView() // Only the part of the tabs that fits. Its bounds move when they scroll
   private let fade = CAGradientLayer() // At an end with more tabs
   private var seen: (tab: TabView?, count: Int, room: CGFloat) = (nil, 0, 0) // When the selected tab was last brought into view
-  let plus: NewTabButton
+  let plus: RowButton
+  private(set) var closed: RowButton! // At the bottom of a side, once a tab was closed
+  private weak var browser: Browser?
   var main: NSColor? { didSet { showMain() } } // Of the site
   func showMain() {
     let deep = isSide && !Style.isDark(effectiveAppearance) ? BarColor.deep(main, Ambient.chosen) : nil
     stain.isHidden = !isSide || main == nil
     stain.color = deep ?? BarColor.fit(main, Ambient.chosen)
-    for part in [base, row, plus, field, none] { part.appearance = deep.flatMap { _ in NSAppearance(named: .darkAqua) } } // Light names in the light theme too. Not what is around the island
+    for part in [base, row, plus, closed, field, none] { part?.appearance = deep.flatMap { _ in NSAppearance(named: .darkAqua) } } // Light names in the light theme too. Not what is around the island
   }
   override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); showMain() }
   private let base = BarView() // The glass and its colour. It cuts off the shadow of the glass, which would end in a hard line at the page
@@ -860,7 +888,8 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   var onLeave: () -> Void = {} // Escape in an empty search
 
   init(_ browser: Browser) {
-    plus = NewTabButton(browser)
+    plus = RowButton("plus", "New Tab", "⌘T", browser, #selector(Browser.newTab(_:)))
+    self.browser = browser
     super.init(Style.ground)
     row.clipsToBounds = true
     island.isHidden = true
@@ -875,6 +904,10 @@ final class TabStrip: BarView, NSTextFieldDelegate {
     addSubview(base)
     addSubview(row)
     addSubview(plus)
+    closed = RowButton("clock.arrow.circlepath", ClosedTabs.name, "⇧⌘T", self, #selector(openClosed))
+    closed.isRow = true
+    addSubview(closed)
+    NotificationCenter.default.addObserver(self, selector: #selector(closedChanged), name: ClosedTabs.changed, object: nil)
     field.layer?.cornerRadius = Style.radius
     field.border = Style.chosen
     field.layer?.borderWidth = 1
@@ -898,6 +931,18 @@ final class TabStrip: BarView, NSTextFieldDelegate {
     [field, none].forEach(addSubview)
   }
   required init?(coder: NSCoder) { fatalError() }
+
+  // MARK: Closed tabs
+
+  private var hasClosed: Bool { isSide && !ClosedTabs.all.isEmpty }
+  @objc private func closedChanged() { needsLayout = true }
+
+  /// Above the button, as that is at the bottom.
+  @objc private func openClosed() {
+    let menu = NSMenu()
+    ClosedTabs.fill(menu, for: browser)
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: -menu.size.height - Style.gap / 2), in: closed)
+  }
 
   // MARK: Search
 
@@ -963,7 +1008,7 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   private var isSide: Bool { position.isSide }
   private func along(_ point: NSPoint) -> CGFloat { isSide ? point.y : point.x }
   private func along(_ size: NSSize) -> CGFloat { isSide ? size.height : size.width }
-  private var room: CGFloat { max(0, along(bounds.size) - start - Style.control - 2 * Style.gap) }
+  private var room: CGFloat { max(0, along(bounds.size) - start - Style.control - 2 * Style.gap - (hasClosed ? TabStrip.sideTab : 0)) }
   /// The selected one keeps room for its close button.
   private var lengths: (selected: CGFloat, other: CGFloat) {
     if isSide { return (TabStrip.sideTab, TabStrip.sideTab) }
@@ -1097,6 +1142,8 @@ final class TabStrip: BarView, NSTextFieldDelegate {
     row.frame = isSide ? NSRect(x: 0, y: first, width: bounds.width, height: long) : NSRect(x: first, y: 0, width: long, height: Style.stripHeight)
     if isSide { plus.frame = NSRect(x: 0, y: start + (listed.isEmpty ? TabStrip.sideTab : shown), width: bounds.width, height: TabStrip.sideTab).insetBy(dx: Style.gap, dy: 1) } // As if it were the next tab
     else { plus.frame.origin = NSPoint(x: start + shown + Style.gap, y: (Style.stripHeight - Style.control) / 2) }
+    closed.isHidden = !hasClosed
+    closed.frame = NSRect(x: 0, y: bounds.height - TabStrip.sideTab - Style.gap, width: bounds.width, height: TabStrip.sideTab).insetBy(dx: Style.gap, dy: 1)
     scroll(to: old)
     arrange()
     if let selected, held == nil, seen != (selected, tabs.count, room) { reveal(selected) }

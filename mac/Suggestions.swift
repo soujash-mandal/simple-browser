@@ -67,18 +67,20 @@ final class SuggestionList: NSPanel {
   }
 }
 
-private final class SuggestionRow: BarView {
+final class SuggestionRow: BarView {
   static let height: CGFloat = 32
   private let icon = NSImageView()
   private let text = NSTextField(labelWithString: "")
+  private let note: NSTextField // At the end
   private var hovered = false { didSet { showState() } }
   var isChosen = false { didSet { showState() } }
   var onPick: () -> Void = {}
 
-  init(_ visit: Visit, _ typed: String) {
+  init(_ visit: Visit, _ typed: String, icon image: NSImage? = nil, note: String = "") {
+    self.note = label(note, 12, color: Style.dim, wraps: false)
     super.init()
     layer?.cornerRadius = Style.radius - 2
-    icon.image = SiteIcon.known(for: visit.url)
+    icon.image = image ?? SiteIcon.known(for: visit.url)
     icon.contentTintColor = Style.dim
     let line = NSMutableAttributedString(string: visit.title.isEmpty ? visit.short : visit.title, attributes: [.foregroundColor: Style.text])
     if !visit.title.isEmpty { line.append(NSAttributedString(string: "  \(visit.short)", attributes: [.foregroundColor: Style.dim])) }
@@ -91,10 +93,10 @@ private final class SuggestionRow: BarView {
     style.lineBreakMode = .byTruncatingTail
     line.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: line.length))
     text.attributedStringValue = line
-    [icon, text].forEach(addSubview)
+    [icon, text, self.note].forEach(addSubview)
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
-    setAccessibilityLabel(line.string)
+    setAccessibilityLabel(note.isEmpty ? line.string : "\(line.string), \(note)")
     addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
   }
   required init?(coder: NSCoder) { fatalError() }
@@ -105,7 +107,9 @@ private final class SuggestionRow: BarView {
     super.layout()
     icon.frame = NSRect(x: Style.gap / 2, y: (bounds.height - 16) / 2, width: 16, height: 16)
     let height = text.intrinsicContentSize.height
-    text.frame = NSRect(x: icon.frame.maxX + Style.gap, y: (bounds.height - height) / 2, width: max(0, bounds.width - icon.frame.maxX - 2 * Style.gap), height: height)
+    let wide = note.stringValue.isEmpty ? 0 : ceil(note.intrinsicContentSize.width) + Style.gap, small = note.intrinsicContentSize.height
+    note.frame = NSRect(x: bounds.width - wide, y: (bounds.height - small) / 2, width: wide, height: small)
+    text.frame = NSRect(x: icon.frame.maxX + Style.gap, y: (bounds.height - height) / 2, width: max(0, bounds.width - icon.frame.maxX - 2 * Style.gap - wide), height: height)
   }
 
   override var mouseDownCanMoveWindow: Bool { false }

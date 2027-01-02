@@ -35,6 +35,13 @@
       .sort((a, b) => isFloating(b) - isFloating(a) || a.paused - b.paused || area(b) - area(a))[0];
   }
 
+  // For the play button on the tab. Also music, and a video that is small or hidden. A short sound is only a signal.
+  function findTrack() {
+    return [document, ...roots].flatMap((root) => [...root.querySelectorAll('video, audio')])
+      .filter((item) => item.readyState > 0 && !(item.muted && item.loop) && ((item instanceof HTMLVideoElement && isReal(item)) || (!item.muted && item.duration >= 30 && (item.currentTime > 0 || !item.paused))))
+      .sort((a, b) => a.paused - b.paused || area(b) - area(a))[0];
+  }
+
   // Where the page loaded its videos from, for sites that yt-dlp doesn't know. Lists are the ones that name the small parts of a stream.
   const address = () => location.href.split('#')[0];
   let here = address();
@@ -62,9 +69,11 @@
 
   function tell(again) {
     const video = findVideo();
+    const track = findTrack();
     const state = video ? { area: area(video), playing: !video.paused, speed: video.playbackRate, floating: isFloating(video) } : {};
+    if (track) state.track = track.paused ? 'paused' : 'playing';
     const now = JSON.stringify(state);
-    if (now === told && !(video && again === true)) return; // Listeners pass their event here
+    if (now === told && !((video || track) && again === true)) return; // Listeners pass their event here
     told = now;
     send(state);
   }
@@ -83,7 +92,7 @@
 
   // Sites set the speed back when the next video starts.
   function keepSpeed({ target }) {
-    if (!(target instanceof HTMLVideoElement)) return;
+    if (!(target instanceof HTMLVideoElement)) return tell();
     if (chosen !== null) {
       loadedAt = Date.now();
       if (target.playbackRate !== chosen) target.playbackRate = chosen;
@@ -127,6 +136,12 @@
     if (!video.webkitSupportsPresentationMode?.('picture-in-picture')) return false;
     video.webkitSetPresentationMode('picture-in-picture');
     return true;
+  };
+
+  globalThis.togglePlay = () => {
+    const track = findTrack();
+    if (track?.paused) track.play().catch(() => {});
+    else track?.pause();
   };
 
   globalThis.getSources = () => {
