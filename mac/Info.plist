@@ -9,8 +9,8 @@
   <key>CFBundleName</key><string>Simple Browser</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <!-- Both go up with every new build that is put to use. -->
-  <key>CFBundleShortVersionString</key><string>0.1.126</string>
-  <key>CFBundleVersion</key><string>126</string>
+  <key>CFBundleShortVersionString</key><string>0.1.127</string>
+  <key>CFBundleVersion</key><string>127</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <!-- What macOS says when it asks, the first time that a site is allowed to. -->

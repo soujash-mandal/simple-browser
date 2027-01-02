@@ -156,7 +156,7 @@ Save only videos that you have the right to save.
 
 ## Bookmarks
 
-Click the bookmark button at the end of the address bar to keep a page in the bar below it. Click it again to remove it. In a narrow window, it is in the menu with three dots. The bar is one plain list, without folders, and shows in every tab as soon as you have a bookmark. **Cmd+Shift+B** hides it in every window, and shows it again.
+Click the bookmark button to the left of the address bar to keep a page in the bar below it. Click it again to remove it. In a narrow window, it is in the menu with three dots. The bar is one plain list, without folders, and shows in every tab as soon as you have a bookmark. **Cmd+Shift+B** hides it in every window, and shows it again.
 
 Drag a bookmark to put it somewhere else in the bar. Click it to open the page, or Cmd+click to open it in a new tab. Right-click it to rename or remove it. With many bookmarks the names get shorter, and those that don't fit are behind the arrows at the end. The list is kept in a file on this Mac.
 

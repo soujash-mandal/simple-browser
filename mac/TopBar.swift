@@ -1141,7 +1141,7 @@ final class AddressRow: BarView {
   let address: NSTextField = AddressField()
   let menuButton, pluginsButton: OpenerButton
   let update: UpdateButton
-  private let history = glassPlate(Style.piece / 2), again = glassPlate(Style.piece / 2), house = glassPlate(Style.piece / 2) // Behind Back and Forward, Reload, and Home
+  private let history = glassPlate(Style.piece / 2), again = glassPlate(Style.piece / 2), house = glassPlate(Style.piece / 2), mark = glassPlate(Style.piece / 2) // Behind Back and Forward, Reload, Home, and the bookmark
   private let tools = glassPlate(Style.piece / 2), player = glassPlate(Style.piece / 2), library = glassPlate(Style.piece / 2) // After the address: behind the extensions, the video tools, and what keeps a page
   private let last = glassPlate(Style.piece / 2) // Behind the menu's button, and Update while there is one
   private let split = BarView(Style.split)
@@ -1173,7 +1173,7 @@ final class AddressRow: BarView {
     collection = IconButton("rectangle.stack", "Go to Collection", browser, #selector(Browser.openSiteCollection(_:)))
     bookmark = IconButton("bookmark", "Bookmark This Page (⇧⌘D)", browser, #selector(Browser.toggleBookmark(_:)))
     super.init(Style.ground)
-    [history, again, house, tools, player, library, plate, last].forEach(addSubview)
+    [history, again, house, mark, tools, player, library, plate, last].forEach(addSubview)
     plate.layer?.cornerRadius = Style.piece / 2
     let glass = glassPlate(Style.piece / 2)
     glass.autoresizingMask = [.width, .height]
@@ -1196,7 +1196,7 @@ final class AddressRow: BarView {
     icon.action = #selector(Browser.focusAddress(_:))
     [icon, address].forEach(field.addSubview)
     site.isHidden = true
-    [back, forward, split, reload, home, field, site, bookmark, pluginsButton, video, download, save, collection, update, menuButton].forEach(addSubview)
+    [back, forward, split, reload, home, bookmark, field, site, pluginsButton, video, download, save, collection, update, menuButton].forEach(addSubview)
     for case let button as IconButton in subviews { button.layer?.cornerRadius = Style.control / 2 }
     for arrow in [backArrow, forwardArrow] {
       arrow.onLight = { [weak self] in
@@ -1235,7 +1235,6 @@ final class AddressRow: BarView {
     if bookmark.toolTip != mark {
       bookmark.toolTip = mark
       bookmark.image = NSImage(systemSymbolName: isMarked ? "bookmark.fill" : "bookmark", accessibilityDescription: mark)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
-      bookmark.contentTintColor = isMarked ? Style.accent : Style.text
       bookmark.setAccessibilityLabel(mark)
     }
     self.collection.toolTip = collection.map { "Go to \($0) in Collections" } ?? "Collections (⌘J)"
@@ -1278,7 +1277,8 @@ final class AddressRow: BarView {
     again.frame = reload.frame.insetBy(dx: -edge, dy: -edge)
     home.frame.origin = NSPoint(x: again.frame.maxX + Style.gap + edge, y: top)
     house.frame = home.frame.insetBy(dx: -edge, dy: -edge)
-    let x = house.frame.maxX + Style.gap
+    let step = Style.control + Style.tight, island = Style.piece + Style.gap // What one more button takes, and one on a piece of its own
+    let x = house.frame.maxX + Style.gap + (bookmark.isHidden ? 0 : island) // Where the address can start
     menuButton.frame.origin = NSPoint(x: bounds.width - Style.control - Style.gap - edge, y: top)
     let height = address.intrinsicContentSize.height
     // In a narrow window the address comes first. All that is left out is in the menu too, except the video tools.
@@ -1290,7 +1290,6 @@ final class AddressRow: BarView {
     menuButton.contentTintColor = update.isHidden ? Style.text : Style.accentText
     collection.frame.origin = NSPoint(x: last.frame.minX - Style.gap - edge - Style.control, y: top)
     save.frame.origin = NSPoint(x: collection.frame.minX - Style.tight - Style.control, y: top)
-    let step = Style.control + Style.tight, island = Style.piece + Style.gap // What one more button takes, and one on a piece of its own
     let room = save.frame.minX - edge - Style.gap - x - 160 // If only one of the two fits, it is the video's tools, as the menu has the download
     download.isHidden = room < step + (hasVideo ? island : 0)
     video.isHidden = room < island + (hasVideo ? 0 : step)
@@ -1319,10 +1318,12 @@ final class AddressRow: BarView {
     let end = (tools.isHidden ? after : tools).frame.minX - Style.gap
     let width = min(AddressRow.widest, max(0, end - x))
     field.frame = NSRect(x: max(x, min(end - width, ((bounds.width - width) / 2).rounded())), y: pieceTop, width: width, height: Style.piece) // In the middle of the window, if nothing is there
-    bookmark.frame.origin = NSPoint(x: field.frame.maxX - edge - Style.control, y: top)
+    mark.isHidden = bookmark.isHidden
+    mark.frame = NSRect(x: field.frame.minX - island, y: pieceTop, width: Style.piece, height: Style.piece) // It stays beside the address
+    bookmark.frame.origin = NSPoint(x: mark.frame.minX + edge, y: top)
     site.frame.origin = NSPoint(x: field.frame.minX + edge, y: top)
     icon.frame = NSRect(x: Style.gap + edge, y: (Style.piece - 16) / 2, width: 16, height: 16)
     let text = icon.frame.maxX + Style.gap
-    address.frame = NSRect(x: text, y: (Style.piece - height) / 2, width: max(0, width - text - (bookmark.isHidden ? Style.gap : edge + Style.control + Style.tight)), height: height)
+    address.frame = NSRect(x: text, y: (Style.piece - height) / 2, width: max(0, width - text - Style.gap - edge), height: height)
   }
 }
