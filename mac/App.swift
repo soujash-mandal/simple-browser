@@ -92,13 +92,14 @@ import AppKit
     return ("Clear the history from \(part.name)?", "This removes \(pages == 1 ? "the page" : "the \(pages.formatted()) pages") you last visited in that time, even if you had also been there earlier. It can't be undone. Older pages, cookies and your places in saved videos stay.")
   }
 
-  /// Without a start, everything. The sites that may open tabs and the places in videos have no dates, so those go only with everything.
+  /// Without a start, everything. What sites may do and the places in videos have no dates, so those go only with everything.
   func clear(since start: Date?) {
     browsers.flatMap(\.tabs).forEach { $0.isCleared = true }
     SavedWindow.forget()
     if let start { return History.shared.remove(since: start) }
     History.shared.removeAll()
     NewTabs.forget()
+    SitePermissions.forget()
     VideoPlaces.clear()
   }
 
@@ -192,6 +193,7 @@ import AppKit
       makeThemeItem(),
       .separator(),
       item("Block Ads on This Site", #selector(Browser.toggleAds(_:)), ""),
+      browser.makePermissionsItem(),
       .separator(),
       item("Copy Page for AI", #selector(Browser.copyForAI(_:)), "c", [.command, .shift]),
       .separator(),

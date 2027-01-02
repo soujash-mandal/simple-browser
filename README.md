@@ -65,10 +65,22 @@ And these can be set there. Until you change them, the browser works as it alway
 - **Video downloads:** ask each time, or save **Best for Mac**, **1080p** or **Sound Only** at once. If a video has no 1080p, you get the next one below it, or the smallest if all are larger. If there is no sound to save, the list shows.
 - **Bookmarks bar:** the same as Cmd+Shift+B.
 - **Sites that may open tabs:** the ones you allowed with **Open** (see [Ads](#ads)). **Stop** takes that back.
+- **Site permissions:** what you allowed or blocked for each site (see [Site permissions](#site-permissions)). **Change** allows it, blocks it, or makes the site ask again.
 - **Tabs:** at the top, bottom, left or right of the window. All windows change at once. Away from the top, the address bar moves up beside the window buttons. At a side, the page has round corners, and the tabs are below each other on a piece of glass of their own, with **New Tab** under the last one, and with many of them you scroll. The search above them shows only the tabs with your words in their name or address. Return goes to the first one, and Esc shows all again. Drag the edge between the tabs and the page to make them wider or narrower, and double-click it for the first width. The tabs, the address bar and the bookmarks take on the colour at the top of the page, without a line between them. At a side, that piece of glass has the site's main colour instead, such as that of its buttons or its icon. The theme stays the same on every site: a colour that is too light for the dark theme gets darker, and one that is too dark for the light theme gets lighter. On a white page, the bars keep the dark theme's own colour. Only that piece of glass may be a deep colour with light names in the light theme too, such as red, which would turn pink otherwise.
 - **Ambient Mode:** how much of a site's colour the tabs and the bars take on, from 0% to 100%. All windows change while you move the slider. At 0% they keep the colour of the theme.
 - **Accent colour:** blue, green, orange, pink or graphite, in the Theme tile. It is the colour of what is chosen, switched on or under way.
 - **New tab:** the background of an empty tab. **Plain**, **Glow** in the accent colour, or **Dusk**, which is dark in both themes.
+
+## Site permissions
+
+A site has to ask before it can use your location, camera or microphone. Choose **Allow** or **Block**, and the browser remembers it for that site. Closing the tab instead says no only this once.
+To change it later, click the two switches at the start of the address bar, or use the tile in Settings for any site. **Site Permissions** in the menu with three dots has the same choices. Blocking stops a camera or microphone that is in use. For the location, reload the page.
+Something from another site inside a page can only ask if the page lets it, and then it asks in the name of the page's site.
+
+macOS asks too, the first time that any site wants one of these, and it may ask again after an update of the app. For the camera and microphone, it asks before the browser does. If you said no to macOS, no site gets it until you turn it on in System Settings, under Privacy & Security.
+Clearing all history also clears these answers.
+
+The menu under the two switches also says if the connection is secure, which means that the page and everything in it came encrypted. **Clear Cookies and Site Data** there signs you out of that site only. It asks first.
 
 ## Theme
 
@@ -196,5 +208,5 @@ Pictures are described only by their labels, and the contents of embedded pages 
 - Tabs are not kept when you quit, only when you update, unless you choose **My last tabs** in Settings. They are not kept if the app crashes.
 - Closing the last window quits the app and stops any downloads.
 - Links that ask for a new window open in a new tab. Pages can't open one without a click.
-- Sites can't use the camera, microphone or location.
+- Sites can use the location only on macOS 27 or newer. They can't send notifications.
 - The app is not signed by a registered developer, so build it yourself rather than passing the app on.

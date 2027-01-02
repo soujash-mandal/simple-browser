@@ -9,10 +9,15 @@
   <key>CFBundleName</key><string>Simple Browser</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <!-- Both go up with every new build that is put to use. -->
-  <key>CFBundleShortVersionString</key><string>0.1.118</string>
-  <key>CFBundleVersion</key><string>118</string>
+  <key>CFBundleShortVersionString</key><string>0.1.123</string>
+  <key>CFBundleVersion</key><string>123</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- What macOS says when it asks, the first time that a site is allowed to. -->
+  <key>NSLocationUsageDescription</key><string>Sites that you allow can see where you are.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Sites that you allow can see where you are.</string>
+  <key>NSCameraUsageDescription</key><string>Sites that you allow can use the camera.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Sites that you allow can use the microphone.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsArbitraryLoadsInWebContent</key><true/>

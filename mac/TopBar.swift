@@ -1098,13 +1098,15 @@ final class AddressRow: BarView {
   private let last = glassPlate(Style.piece / 2) // Behind the menu's button, and Update while there is one
   private let split = BarView(Style.split)
   private let plate = ColorView(Style.accentPlate) // The colour of that piece while there is an update
-  let video: OpenerButton, download: DownloadButton, save, collection, bookmark: IconButton
+  let site, video: OpenerButton, download: DownloadButton, save, collection, bookmark: IconButton
   private static let widest: CGFloat = 560 // The address
   private var hasVideo = false
   var start = Style.gap { didSet { needsLayout = true } } // Further in when the window buttons are beside it
   private var plugins: [PluginButton] = []
   let field = BarView()
   let icon: NSImageView = FieldIcon() // The site's or the search engine's, at the start of the field
+  /// On a website, the button for its permissions is there instead, as the tab has the site's icon already.
+  var showsSite = false { didSet { (site.isHidden, icon.isHidden) = (!showsSite, showsSite) } }
 
   init(_ browser: Browser) {
     backArrow = ArrowButton("chevron.left", "Back", browser, #selector(Browser.goBack(_:)), isBack: true)
@@ -1116,6 +1118,7 @@ final class AddressRow: BarView {
     menuButton.setAccessibilityLabel("Menu")
     pluginsButton = OpenerButton("puzzlepiece.extension", "Extensions", browser, #selector(Browser.openPlugins(_:)))
     update = UpdateButton(browser, #selector(Browser.updateApp(_:)))
+    site = OpenerButton("switch.2", "Site Permissions", browser, #selector(Browser.openSiteMenu(_:)))
     video = OpenerButton("play.rectangle", "Video Tools", browser, #selector(Browser.openVideoPanel(_:)))
     download = DownloadButton(browser, #selector(Browser.openDownload(_:)))
     save = IconButton("plus.circle", "Save to Collection (⌘D)", browser, #selector(Browser.savePage(_:)))
@@ -1144,7 +1147,8 @@ final class AddressRow: BarView {
     icon.target = browser
     icon.action = #selector(Browser.focusAddress(_:))
     [icon, address].forEach(field.addSubview)
-    [back, forward, split, reload, home, field, bookmark, pluginsButton, video, download, save, collection, update, menuButton].forEach(addSubview)
+    site.isHidden = true
+    [back, forward, split, reload, home, field, site, bookmark, pluginsButton, video, download, save, collection, update, menuButton].forEach(addSubview)
     for case let button as IconButton in subviews { button.layer?.cornerRadius = Style.control / 2 }
     for arrow in [backArrow, forwardArrow] {
       arrow.onLight = { [weak self] in
@@ -1169,6 +1173,7 @@ final class AddressRow: BarView {
     if video != hasVideo { hasVideo = video; needsLayout = true }
     self.video.isEnabled = video
     bookmark.isEnabled = save
+    site.isEnabled = save
     self.save.isEnabled = save // They stay in their places, so the address doesn't change its width from page to page
     self.download.isEnabled = download
     let label = isSaved ? "Saved to Collection (⌘D)" : "Save to Collection (⌘D)"
@@ -1267,6 +1272,7 @@ final class AddressRow: BarView {
     let width = min(AddressRow.widest, max(0, end - x))
     field.frame = NSRect(x: max(x, min(end - width, ((bounds.width - width) / 2).rounded())), y: pieceTop, width: width, height: Style.piece) // In the middle of the window, if nothing is there
     bookmark.frame.origin = NSPoint(x: field.frame.maxX - edge - Style.control, y: top)
+    site.frame.origin = NSPoint(x: field.frame.minX + edge, y: top)
     icon.frame = NSRect(x: Style.gap + edge, y: (Style.piece - 16) / 2, width: 16, height: 16)
     let text = icon.frame.maxX + Style.gap
     address.frame = NSRect(x: text, y: (Style.piece - height) / 2, width: max(0, width - text - (bookmark.isHidden ? Style.gap : edge + Style.control + Style.tight)), height: height)

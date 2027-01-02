@@ -4,12 +4,25 @@ import WebKit
 extension Browser {
   /// Shows one sheet at a time, and always calls `done` once: closing the tab or window counts as Cancel.
   private func show(_ alert: NSAlert, for page: WKWebView, done: @escaping @MainActor (Bool) -> Void) {
-    guard let tab = present(page) else { return done(false) }
+    showSheet(alert, for: page) { done($0 == .alertFirstButtonReturn) }
+  }
+
+  private func showSheet(_ alert: NSAlert, for page: WKWebView, done: @escaping @MainActor (NSApplication.ModalResponse) -> Void) {
+    guard let tab = present(page) else { return done(.cancel) }
     tab.sheet = alert.window
     alert.beginSheetModal(for: window) { [weak tab] answer in
       tab?.sheet = nil
-      done(answer == .alertFirstButtonReturn)
+      done(answer)
     }
+  }
+
+  /// If a site may do something. Nothing if the tab was closed instead.
+  func ask(_ question: String, _ text: String, for page: WKWebView, done: @escaping @MainActor (Bool?) -> Void) {
+    let alert = NSAlert()
+    (alert.messageText, alert.informativeText) = (question, text)
+    alert.addButton(withTitle: "Allow").keyEquivalent = "" // Not with Return, as someone may be typing when it comes up
+    alert.addButton(withTitle: "Block").keyEquivalent = "\u{1b}"
+    showSheet(alert, for: page) { done($0 == .alertFirstButtonReturn ? true : $0 == .alertSecondButtonReturn ? false : nil) }
   }
 
   /// Brings the page's tab forward, unless the window is closed or already showing a sheet.

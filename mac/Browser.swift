@@ -712,7 +712,7 @@ final class BrowserWindow: NSWindow {
 
   // MARK: Addresses
 
-  /// The icon at the start of the address field belongs to the address that is in it. An empty field and a search have the search engine's logo.
+  /// The icon at the start of the address field shows at home and while someone types, and belongs to the address that is in it. An empty field and a search have the search engine's logo.
   func showIcon() {
     let shown = row.address.currentEditor()?.string ?? row.address.stringValue, engine = SearchEngine.chosen
     var isSearch = false
@@ -723,6 +723,8 @@ final class BrowserWindow: NSWindow {
       isSearch = url?.absoluteString.hasPrefix(engine.address) ?? true
       row.icon.image = OwnPage(url)?.icon ?? (isSearch ? engine.logo : SiteIcon.known(for: url))
     }
+    let isTyping = row.address.currentEditor() != nil && shown != active.page.url?.absoluteString
+    row.showsSite = !isTyping && !active.isEmpty && active.ownPage == nil
     row.icon.toolTip = isSearch ? "Searches with \(engine.title)" : nil
   }
 
@@ -817,6 +819,12 @@ final class BrowserWindow: NSWindow {
   /// Opens the menu under its button, with their right edges in line.
   @objc func openMenu(_ sender: Any?) {
     if let menu = (NSApp.delegate as? AppDelegate)?.makeMoreMenu(for: self) { show(menu, under: row.menuButton) }
+  }
+
+  /// Under its button, with their left edges in line.
+  @objc func openSiteMenu(_ sender: Any?) {
+    suggestions.hide()
+    makeSiteMenu()?.popUp(positioning: nil, at: NSPoint(x: 0, y: row.site.bounds.maxY + Style.gap), in: row.site)
   }
 
   private func show(_ menu: NSMenu, under button: NSButton) {
@@ -1218,9 +1226,6 @@ final class BrowserWindow: NSWindow {
     (tab.opener, tab.isAsked) = allowed
     return tab.page
   }
-
-  // No camera or microphone. The app never asks macOS for the location either, so pages can't get that.
-  func webView(_ page: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 
   func webViewDidClose(_ page: WKWebView) { if let tab = tabs.first(where: { $0.page === page }) { close(tab) } }
 

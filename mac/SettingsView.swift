@@ -22,6 +22,7 @@ final class SettingsView: BarView, OwnView {
     var quality: VideoQuality
     var hasBookmarks: Bool
     var pairs: [[String]] // Sites that may open tabs
+    var permissions: [String] // What sites may use
     var plugins: [Bool] // If each is on
     var update: String?
     var hasToWait: Bool
@@ -57,7 +58,7 @@ final class SettingsView: BarView, OwnView {
     scroll.automaticallyAdjustsContentInsets = false
     addSubview(scroll)
     let center = NotificationCenter.default
-    for name in [Theme.changed, SearchEngine.changed, AdBlocker.changed, History.changed, VideoLibrary.changed, Collections.changed, Bookmarks.changed, NewTabs.changed, PageSize.changed, Backdrop.changed, TabPosition.changed, Ambient.changed, Plugins.changed, NSApplication.didBecomeActiveNotification] {
+    for name in [Theme.changed, SearchEngine.changed, AdBlocker.changed, History.changed, VideoLibrary.changed, Collections.changed, Bookmarks.changed, NewTabs.changed, SitePermissions.changed, PageSize.changed, Backdrop.changed, TabPosition.changed, Ambient.changed, Plugins.changed, NSApplication.didBecomeActiveNotification] {
       center.addObserver(self, selector: #selector(refresh), name: name, object: nil)
     }
     for control in starts { control.onPick = { [weak self] in self?.refresh() } }
@@ -89,7 +90,7 @@ final class SettingsView: BarView, OwnView {
     let new = State(theme: .chosen, backdrop: .chosen, position: .chosen, engine: .chosen, sites: AdBlocker.sitesWithAds, downloads: downloads, pages: History.shared.count, days: days.map(\.pages), today: days.last?.day ?? Date(),
                     listAge: SettingsView.age(of: AdBlocker.listDate), saved: Collections.shared.items.filter { $0.link != nil }.count, folders: Collections.shared.folders.count,
                     missing: VideoDownload.programs.filter { VideoDownload.find($0) == nil }, size: PageSize.chosen, quality: .chosen, hasBookmarks: !Bookmarks.shared.all.isEmpty, pairs: NewTabs.pairs,
-                    plugins: Plugins.all.map(\.isOn),
+                    permissions: SitePermissions.all.map { "\($0)" }, plugins: Plugins.all.map(\.isOn),
                     update: Update.waiting?.name, hasToWait: Update.hasToWait)
     guard new != state else { return }
     state = new
@@ -130,6 +131,12 @@ final class SettingsView: BarView, OwnView {
     finder.toolTip = (VideoLibrary.folder.path as NSString).abbreviatingWithTildeInPath
     let clear = TextButton("Clear…", "Clear History…") { [weak self] in if let self { (NSApp.delegate as? AppDelegate)?.askToClear(part) } }
     let stops = state.pairs.map { pair in TextButton("Stop", "Stop \(pair[0]) from opening tabs to \(pair[1])") { NewTabs.forget(pair) } }
+    let given = SitePermissions.all
+    let changes = given.map { site, what, _ in
+      let button = TextButton("Change", "Change \(what.title) for \(SitePermissions.name(of: site))") {}
+      button.run = { [weak button] in if let button { SitePermissions.menu(what, for: site).popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + Style.tight), in: button) } }
+      return button
+    }
     let update = state.update.map { new in
       let button = TextButton("Update to \(new)" + (state.hasToWait ? " After the Download" : "")) { NSApp.sendAction(#selector(AppDelegate.updateApp(_:)), to: nil, from: nil) }
       button.isEnabled = !state.hasToWait
@@ -144,8 +151,11 @@ final class SettingsView: BarView, OwnView {
       self?.browser?.showNote("Copied. Paste it in Terminal.")
     }
     controls = [theme] + accents + engines + positions + [ambient.slider] + blocks + [collections] + [copy].compactMap { $0 }
-    controls += (Plugins.isSupported ? [extensions] : []) + [finder, clearParts, clear] + starts + [sizes, qualities, bar] + stops + backdrops + [update].compactMap { $0 }
+    controls += (Plugins.isSupported ? [extensions] : []) + [finder, clearParts, clear] + starts + [sizes, qualities, bar] + stops
+    controls += changes + backdrops + [update].compactMap { $0 }
 
+    let rows = zip(given, changes).map { one, button in (SitePermissions.name(of: one.site), "\(one.what.title): \(one.isAllowed ? "allowed" : "blocked")" as String?, button) }
+    let permissions: [NSView] = rows.isEmpty ? [label("No site has asked for your location, camera or microphone yet.", 13)] : [SiteList(rows)]
     let count = state.sites.count
     let ads = count == 0 ? "Ads are blocked on every site" : "Ads are blocked everywhere except on \(count) site\(count == 1 ? "" : "s")"
     let size = (state.downloads.map { fileSize($0.bytes) } ?? " ").split(whereSeparator: \.isWhitespace).map(String.init)
@@ -179,6 +189,8 @@ final class SettingsView: BarView, OwnView {
       SettingsTile("Bookmarks bar", "bookmark", 2, [SwitchRow("Show it below the address", bar)], end: label(state.hasBookmarks ? "The same as Cmd+Shift+B." : "It shows once you have a bookmark. Click the bookmark button beside the address to add one.", 12, color: Style.dim)),
       SettingsTile("Sites that may open tabs", "plus.square.on.square", 2, state.pairs.isEmpty ? [label("You haven't allowed any site to open another one.", 13)] : [SiteList(zip(state.pairs, stops).map { ($0[0], "May open tabs to \($0[1])", $1) })],
                    end: label("When a new tab is stopped, Open in the note allows it from then on.", 12, color: Style.dim)),
+      SettingsTile("Site permissions", "hand.raised", 4, permissions,
+                   end: label("A site has to ask first. For the site you are on, this is also in the menu, under Site Permissions.", 12, color: Style.dim)),
       SettingsTile("New tab", "sparkles", 2, [PictureRow("Background of a new tab", zip(backdrops, Backdrop.allCases).map { ($0, $1.title) })]),
       SettingsTile("Shortcuts worth knowing", "keyboard", 2, [KeyList([("Copy the page for an AI chat", "⌘⇧C", "Command Shift C"), ("Save the page to Collections", "⌘D", "Command D"), ("Float the video on top", "⌥P", "Option P")])]),
       SettingsTile("", "", 4, [AboutRow(update)]),
@@ -560,7 +572,7 @@ private final class EngineButton: OptionButton {
 
 /// A button with text, for the app's own pages.
 final class TextButton: NSButton, Painted {
-  private let run: () -> Void
+  var run: () -> Void
   private var hovered = false { didSet { repaint() } }
   private var pressed = false { didSet { repaint() } }
   private var focused = false { didSet { repaint() } }

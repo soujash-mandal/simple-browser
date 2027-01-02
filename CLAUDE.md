@@ -28,6 +28,7 @@ The simplest browser possible, for browsing together with AI. The core idea is C
 - Keep the flow simple: no questions or pop-ups while downloading, and a failure is one short line.
 - Use macOS's own window buttons and full screen for the browser's window, not imitations. The window buttons never hide.
 - The top bar is one piece: one spacing unit, and one background in the page's colour (`BarColor`), also where the tabs are at another side. Glass that shows the desktop was tried, and the owner didn't want the wallpaper's colours there. Nor are there lines between the bars and the page: they blend together. The selected tab, the address and the groups of buttons beside it are pieces of Liquid Glass, with round ends for all but the tab, as in Apple Music. Reload, Home, the extensions and the video tools each have a piece of their own, as the owner asked. At the left or right, all tabs are on one such piece instead, in the site's main colour, and the page is an island of the same height beside it. The theme never changes with the page: in the dark theme the bars stay dark on a white page. White bars there were tried, and the owner didn't want them. Only the piece at a side may be a deep colour in the light theme, as red in a pale shade is pink. How strong the colours are is up to the person (`Ambient`), and 100% is the first setting. The owner asked for that. Back and Forward have the exact measures of those in Finder, and the address row is as high as Finder's toolbar.
+- On a website, the address bar starts with the button for the site's permissions, not with the site's icon, as the tab has that. The home screen has no such button. The owner asked for both.
 - The tabs can be at any side of the window (`TabPosition`). Away from the top they are in `WindowContent`, and the address row takes their place in `TitleBar`.
 - The browser's own pages (history, collections, extensions, settings) open in their own tab at `simple-browser://`, never over a web page.
 - Pages just appear. A site's own slide or fade between pages (View Transitions) is skipped on every site. The owner disliked YouTube's.
@@ -45,6 +46,7 @@ The simplest browser possible, for browsing together with AI. The core idea is C
 - WebKit refuses a whole blocking list for one rule it can't read, so `FilterList.swift` leaves out anything unusual.
 - If the browser's window is in full screen, macOS gives WebKit's full screen window a desktop as soon as it shows, unless it has `.fullScreenAuxiliary` by then. That desktop then stays behind, empty and black.
 - macOS can mark WebKit's full screen window with `NSWindow.StyleMask.fullScreen` by itself. Taking that mark away, or adding it, crashes the app.
+- On a Mac, WebKit only asks if a page may know the location. The app has to find the place and hand it over, or the page waits forever. `Location.swift` does that, with functions of WebKit that are not public. Tabs can have different process pools, and each needs it.
 - WebKit can hand over a response without a status or type. That is not a download.
 - Some MP4 files look twice as long in Apple's player. `VideoRepair.swift` explains why.
 
