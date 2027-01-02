@@ -77,7 +77,10 @@ final class PermissionList: BarView, TilePart {
       return (what, icon, label(what.title, 13, wraps: false), ChoiceControl(what.title, ["Ask", "Allow", "Block"], { values.firstIndex(of: SitePermissions.answer(what, for: site)) }) { SitePermissions.set(values[$0], what, for: site) })
     }
     super.init()
-    for row in rows { [row.icon, row.name, row.choice].forEach(addSubview) }
+    for row in rows {
+      row.choice.selectedSegmentBezelColor = Style.color(NSColor(white: 0.45, alpha: 1), NSColor(white: 0.35, alpha: 1)) // Not blue. macOS makes the text on it white
+      [row.icon, row.name, row.choice].forEach(addSubview)
+    }
     NotificationCenter.default.addObserver(self, selector: #selector(show), name: SitePermissions.changed, object: nil)
     show()
   }
@@ -90,7 +93,7 @@ final class PermissionList: BarView, TilePart {
       let answer = SitePermissions.answer(row.what, for: site)
       row.choice.show()
       row.icon.image = NSImage(systemSymbolName: row.what.symbol(answer), accessibilityDescription: nil)
-      row.icon.contentTintColor = answer == nil ? Style.text : answer! ? Style.accentText : Style.dim
+      row.icon.contentTintColor = answer == false ? Style.dim : Style.text
     }
   }
 

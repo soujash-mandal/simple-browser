@@ -200,7 +200,7 @@ final class ReloadButton: IconButton {
     arrow.lineWidth = 1.5
     arrow.lineCap = .round
     arrow.lineJoin = .round
-    arrow.position = CGPoint(x: Style.control / 2, y: Style.control / 2)
+    setFrameSize(frame.size) // Places the arrow
     layer?.addSublayer(arrow)
     repaint()
   }
@@ -238,6 +238,13 @@ final class ReloadButton: IconButton {
     arrow.add(animation, forKey: "turn")
   }
 
+  override func setFrameSize(_ size: NSSize) {
+    super.setFrameSize(size)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    arrow.position = CGPoint(x: size.width / 2, y: size.height / 2)
+    CATransaction.commit()
+  }
   override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); turn() } // Going in or out of full screen stops it
 }
 
@@ -262,7 +269,7 @@ class OpenerButton: IconButton {
   }
 }
 
-/// Two switches. Under the mouse their knobs start to move, and while the panel is open they are at the other side, in the accent colour.
+/// Two switches. While the panel is open they are full, with their knobs at the other side. Without the accent colour, as the owner didn't like it there.
 final class SiteButton: OpenerButton {
   var isOpen = false { didSet { if isOpen != oldValue { setAccessibilityExpanded(isOpen); repaint() } } }
   private let tracks = CAShapeLayer(), knobs = [CALayer(), CALayer()]
@@ -288,20 +295,20 @@ final class SiteButton: OpenerButton {
 
   override func paint() {
     super.paint()
-    if isOpen { layer?.backgroundColor = Style.accentPlate.cgColor }
-    let color = (isOpen ? Style.accentText : Style.text).cgColor, middle = Style.control / 2
-    let way: CGFloat = isOpen ? -1 : isEnabled && hovered && !ReloadButton.reduceMotion ? 0.3 : 1 // From one side to the other
+    if isOpen, !hovered { layer?.backgroundColor = Style.chosen.cgColor }
+    let color = Style.text.cgColor, middle = Style.control / 2
     CATransaction.begin()
     CATransaction.setDisableActions(ReloadButton.reduceMotion || window == nil)
     CATransaction.setAnimationDuration(0.22)
     CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
     tracks.strokeColor = color
-    tracks.fillColor = isOpen ? Style.accentPlate.cgColor : CGColor.clear
+    tracks.fillColor = isOpen ? color : color.copy(alpha: 0)
     tracks.opacity = isEnabled ? 1 : 0.35
     for (knob, side) in zip(knobs, [-1.0, 1]) {
-      knob.backgroundColor = color
+      knob.backgroundColor = isOpen ? Style.front.cgColor : color
+      knob.transform = isOpen ? CATransform3DMakeScale(0.72, 0.72, 1) : CATransform3DIdentity
       knob.opacity = tracks.opacity
-      knob.position = CGPoint(x: middle + side * way * 4.1, y: middle + side * 3.9)
+      knob.position = CGPoint(x: middle + side * (isOpen ? -4.1 : 4.1), y: middle + side * 3.9)
     }
     CATransaction.commit()
   }
@@ -1268,6 +1275,7 @@ final class AddressRow: BarView {
     let top = (bounds.height - Style.control) / 2 // In the title bar there is a little less room
     let edge = (Style.piece - Style.control) / 2, pieceTop = top - edge, half = NSSize(width: Style.piece, height: Style.piece)
     bookmark.isHidden = bounds.width - start < 520
+    for button in [reload, home, bookmark, video, pluginsButton, menuButton] { button.frame.size = NSSize(width: Style.control, height: Style.control) }
     // These two are as in Finder: each is as wide as it is high, with a line of 1 by 20 between them.
     back.frame = NSRect(origin: NSPoint(x: start, y: pieceTop), size: half)
     split.frame = NSRect(x: back.frame.maxX, y: pieceTop + 8, width: 1, height: 20)
@@ -1322,6 +1330,12 @@ final class AddressRow: BarView {
     mark.frame = NSRect(x: field.frame.minX - island, y: pieceTop, width: Style.piece, height: Style.piece) // It stays beside the address
     bookmark.frame.origin = NSPoint(x: mark.frame.minX + edge, y: top)
     site.frame.origin = NSPoint(x: field.frame.minX + edge, y: top)
+    // One that is alone on its piece fills it, as a smaller circle in that one looks wrong under the mouse.
+    for button in [reload, home, bookmark, video, pluginsButton, menuButton] {
+      let isAlone = button === menuButton ? update.isHidden : button === pluginsButton ? plugins.allSatisfy(\.isHidden) : true
+      if isAlone { button.frame = button.frame.insetBy(dx: -edge, dy: -edge) }
+      button.layer?.cornerRadius = button.frame.height / 2
+    }
     icon.frame = NSRect(x: Style.gap + edge, y: (Style.piece - 16) / 2, width: 16, height: 16)
     let text = icon.frame.maxX + Style.gap
     address.frame = NSRect(x: text, y: (Style.piece - height) / 2, width: max(0, width - text - Style.gap - edge), height: height)
