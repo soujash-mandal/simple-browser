@@ -203,6 +203,7 @@ final class BrowserWindow: NSWindow {
     NotificationCenter.default.addObserver(self, selector: #selector(showVideoTools), name: Collections.progress, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(pageSizeChanged), name: PageSize.changed, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(placeTabs), name: TabPosition.changed, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(ambientChanged), name: Ambient.changed, object: nil)
     Plugins.opened(self)
     newTab(nil)
   }
@@ -473,9 +474,16 @@ final class BrowserWindow: NSWindow {
     let shown = isHome ? Backdrop.chosen.top : hasPage ? active.color : nil, main = hasPage ? active.mainColor : nil
     if shown != barColor {
       barColor = shown
-      for case let bar as ColorView in [strip, row, bookmarks, window.contentView] { bar.color = BarColor.fit(shown) }
+      for case let bar as ColorView in [strip, row, bookmarks, window.contentView] { bar.color = BarColor.fit(shown, isHome ? 100 : Ambient.chosen) }
     }
     if strip.main != main { strip.main = main }
+  }
+
+  @objc private func ambientChanged() {
+    barColor = nil
+    for case let bar as ColorView in [strip, row, bookmarks, window.contentView] { bar.color = Style.ground }
+    strip.showMain()
+    showColor()
   }
 
   @objc private func readColor() {

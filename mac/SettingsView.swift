@@ -33,6 +33,7 @@ final class SettingsView: BarView, OwnView {
   private var tiles: [SettingsTile] = []
   private let theme = ChoiceControl("Theme", Theme.allCases.map(\.title), { Theme.allCases.firstIndex(of: .chosen) }) { Theme.chosen = Theme.allCases[$0] }
   private let accents = Accent.allCases.map(AccentButton.init), backdrops = Backdrop.allCases.map(BackdropButton.init), positions = TabPosition.allCases.map(TabPositionButton.init)
+  private let ambient = AmbientControl()
   private let engines = SearchEngine.allCases.map(EngineButton.init)
   private let starts = [("An empty tab", false), ("My last tabs", true)].map { title, last in RadioButton(title, { SavedWindow.opensLastTabs == last }) { SavedWindow.opensLastTabs = last } }
   private let sizes = ChoiceControl("Page size", PageSize.all.map { "\(Int($0 * 100))%" }, { PageSize.all.firstIndex(of: PageSize.chosen) }) { PageSize.chosen = PageSize.all[$0] }
@@ -56,7 +57,7 @@ final class SettingsView: BarView, OwnView {
     scroll.automaticallyAdjustsContentInsets = false
     addSubview(scroll)
     let center = NotificationCenter.default
-    for name in [Theme.changed, SearchEngine.changed, AdBlocker.changed, History.changed, VideoLibrary.changed, Collections.changed, Bookmarks.changed, NewTabs.changed, PageSize.changed, Backdrop.changed, TabPosition.changed, Plugins.changed, NSApplication.didBecomeActiveNotification] {
+    for name in [Theme.changed, SearchEngine.changed, AdBlocker.changed, History.changed, VideoLibrary.changed, Collections.changed, Bookmarks.changed, NewTabs.changed, PageSize.changed, Backdrop.changed, TabPosition.changed, Ambient.changed, Plugins.changed, NSApplication.didBecomeActiveNotification] {
       center.addObserver(self, selector: #selector(refresh), name: name, object: nil)
     }
     for control in starts { control.onPick = { [weak self] in self?.refresh() } }
@@ -82,6 +83,7 @@ final class SettingsView: BarView, OwnView {
     if isHidden { return } // In a tab at the back. It catches up when it is shown
     measure()
     [theme, sizes, qualities, clearParts].forEach { $0.show() }
+    ambient.show()
     (accents + engines + starts + [bar] + backdrops + positions).forEach { $0.show() }
     let days = History.shared.lastVisits(days: 7)
     let new = State(theme: .chosen, backdrop: .chosen, position: .chosen, engine: .chosen, sites: AdBlocker.sitesWithAds, downloads: downloads, pages: History.shared.count, days: days.map(\.pages), today: days.last?.day ?? Date(),
@@ -141,7 +143,7 @@ final class SettingsView: BarView, OwnView {
       self?.browser?.clipboard.setString(command, forType: .string)
       self?.browser?.showNote("Copied. Paste it in Terminal.")
     }
-    controls = [theme] + accents + engines + positions + blocks + [collections] + [copy].compactMap { $0 }
+    controls = [theme] + accents + engines + positions + [ambient.slider] + blocks + [collections] + [copy].compactMap { $0 }
     controls += (Plugins.isSupported ? [extensions] : []) + [finder, clearParts, clear] + starts + [sizes, qualities, bar] + stops + backdrops + [update].compactMap { $0 }
 
     let count = state.sites.count
@@ -161,6 +163,7 @@ final class SettingsView: BarView, OwnView {
       SettingsTile("Theme", "circle.lefthalf.filled", 2, [ThemePicture(state.theme)], end: PartRow([theme, AccentRow(accents)])),
       SettingsTile("Search engine", "magnifyingglass", 2, [EngineName(state.engine), label("Words you type in the address bar go here when you press Return.", 12, color: Style.dim)], end: EngineRow(engines)),
       SettingsTile("Tabs", "rectangle.split.3x1", 4, [PictureRow("Where the tabs are", zip(positions, TabPosition.allCases).map { ($0, $1.title) })]),
+      SettingsTile("Ambient Mode", "circle.hexagongrid", 4, [ambient], end: label("How much of a site's colour the tabs and the bars take on. At 0% they keep the colour of the theme.", 12, color: Style.dim)),
       SettingsTile("Ads", "checkmark.shield", 2, [label(ads, 17, .semibold)] + (count == 0 ? [] : [SiteList(zip(state.sites, blocks).map { ($0, nil, $1) })]) + [label(state.listAge, 12, color: Style.dim)],
                    end: label("To show ads on a site, open it and turn off Block Ads on This Site in the menu." + (count == 0 ? "" : " Pages that are open change when you reload them."), 12, color: Style.dim)),
       SettingsTile("Collections", "rectangle.stack", 1, [bigNumber(state.saved.formatted()), label(saved, 12, color: Style.dim)], end: collections),

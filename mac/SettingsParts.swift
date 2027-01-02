@@ -287,3 +287,83 @@ final class SwitchRow: BarView, TilePart {
     text.frame = NSRect(x: -2, y: 4, width: max(0, button.frame.minX - Style.gap), height: 16)
   }
 }
+
+/// How strong Ambient Mode is, beside a small window that shows it on a red site.
+final class AmbientControl: BarView, TilePart {
+  let slider = AmbientSlider()
+  private let number = bigNumber("100%"), picture = AmbientPicture()
+
+  init() {
+    super.init()
+    [number, slider, picture].forEach(addSubview)
+    slider.target = self
+    slider.action = #selector(slid)
+    show()
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  override var mouseDownCanMoveWindow: Bool { false }
+  func height(_ width: CGFloat) -> CGFloat { 112 }
+
+  func show() {
+    slider.integerValue = Ambient.chosen
+    number.attributedStringValue = bigNumber("\(Ambient.chosen)%").attributedStringValue
+    picture.needsDisplay = true
+  }
+  @objc private func slid() { Ambient.chosen = Int(slider.doubleValue.rounded()); show() }
+
+  override func layout() {
+    super.layout()
+    let wide = min(200, (bounds.width * 0.4).rounded()), room = max(0, bounds.width - wide - 3 * Style.gap)
+    number.frame = NSRect(x: -2, y: 16, width: room, height: number.intrinsicContentSize.height)
+    slider.frame = NSRect(x: 0, y: number.frame.maxY + 12, width: room, height: 24)
+    picture.frame = NSRect(x: bounds.width - wide, y: 0, width: wide, height: bounds.height)
+  }
+}
+
+final class AmbientSlider: NSSlider {
+  init() {
+    super.init(frame: .zero)
+    (minValue, maxValue, isContinuous) = (0, 100, true)
+    setAccessibilityLabel("Ambient Mode, in percent")
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  override var mouseDownCanMoveWindow: Bool { false }
+  override var acceptsFirstResponder: Bool { true }
+  override var canBecomeKeyView: Bool { true }
+  override func becomeFirstResponder() -> Bool { scrollToFocus(60); return super.becomeFirstResponder() }
+  override func keyDown(with event: NSEvent) {
+    guard event.keyCode == 123 || event.keyCode == 124 else { return super.keyDown(with: event) }
+    integerValue += event.keyCode == 123 ? -5 : 5
+    sendAction(action, to: target)
+  }
+}
+
+private final class AmbientPicture: BarView {
+  init() {
+    super.init()
+    border = Style.border
+    layer?.borderWidth = 1
+    layer?.cornerRadius = 10
+    layer?.masksToBounds = true
+    setAccessibilityElement(false)
+  }
+  required init?(coder: NSCoder) { fatalError() }
+  override var mouseDownCanMoveWindow: Bool { false }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let all = bounds, site = Style.hex(0xd6213f), bar: CGFloat = 24, side = (all.width * 0.3).rounded(), percent = Ambient.chosen
+    func fill(_ color: NSColor, _ rect: NSRect, _ radius: CGFloat = 0) {
+      color.setFill()
+      NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+    }
+    let deep = Style.isDark(effectiveAppearance) ? nil : BarColor.deep(site, percent)
+    fill(BarColor.fit(site, percent), all)
+    for (index, color) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() { fill(color, NSRect(x: 9 + 9 * CGFloat(index), y: 9, width: 5, height: 5), 2.5) }
+    fill(Style.chosen, NSRect(x: side + 8, y: 7, width: all.width - side - 16, height: 10), 5)
+    fill(deep ?? BarColor.fit(site, percent), NSRect(x: 5, y: bar + 2, width: side - 5, height: all.height - bar - 7), 7)
+    for line in 0..<4 { fill(deep == nil ? Style.chosen : NSColor(white: 1, alpha: 0.25), NSRect(x: 11, y: bar + 11 + 14 * CGFloat(line), width: side - 17, height: 6), 3) }
+    fill(Style.ground, NSRect(x: side + 5, y: bar, width: all.width, height: all.height))
+    fill(site, NSRect(x: side + 5, y: bar, width: all.width, height: 26))
+    for line in 0..<3 { fill(Style.chosen, NSRect(x: side + 15, y: bar + 38 + 13 * CGFloat(line), width: (all.width - side - 30) * (line == 2 ? 0.6 : 1), height: 6), 3) }
+  }
+}

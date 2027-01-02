@@ -784,12 +784,13 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   private var seen: (tab: TabView?, count: Int, room: CGFloat) = (nil, 0, 0) // When the selected tab was last brought into view
   let plus: NewTabButton
   var main: NSColor? { didSet { showMain() } } // Of the site
-  private func showMain() {
+  func showMain() {
+    let deep = isSide && !Style.isDark(effectiveAppearance) ? BarColor.deep(main, Ambient.chosen) : nil
     stain.isHidden = !isSide || main == nil
-    stain.color = BarColor.fit(main)
-    let look = main.flatMap { isSide && BarColor.isDeep($0) ? NSAppearance(named: .darkAqua) : nil } // Light names in the light theme too
-    for part in [base, row, plus, field, none] { part.appearance = look } // Not what is around the island
+    stain.color = deep ?? BarColor.fit(main, Ambient.chosen)
+    for part in [base, row, plus, field, none] { part.appearance = deep.flatMap { _ in NSAppearance(named: .darkAqua) } } // Light names in the light theme too. Not what is around the island
   }
+  override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); showMain() }
   private let base = BarView() // The glass and its colour. It cuts off the shadow of the glass, which would end in a hard line at the page
   private let island = glassPlate(Style.island, movesWindow: true) // Behind them all at a side
   private let stain = BarView() // Behind that, in the site's colour. A tint of the glass itself turns grey in a window that is not in front

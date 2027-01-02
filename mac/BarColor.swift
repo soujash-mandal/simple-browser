@@ -1,23 +1,49 @@
 import WebKit
 
+/// How much of a site's colour the bars and the tabs at a side take on, in percent. At 0 they keep the theme's own.
+@MainActor enum Ambient {
+  static let changed = Notification.Name("AmbientChanged")
+
+  static var chosen: Int {
+    get { (UserDefaults.standard.object(forKey: "ambient") as? Int).map { min(100, max(0, $0)) } ?? 100 }
+    set {
+      guard newValue != chosen else { return }
+      UserDefaults.standard.set(min(100, max(0, newValue)), forKey: "ambient")
+      NotificationCenter.default.post(name: changed, object: nil)
+    }
+  }
+}
+
 /// The bars take their colour from the top of the page, as in Apple Music, so they blend into it. The tabs at a side are on glass in the site's main colour.
 enum BarColor {
   /// The colour itself if the names can be read on it, or else a darker one in the dark theme and a lighter one in the light theme. The theme never changes with the page.
-  /// Nothing for the app's own pages.
-  static func fit(_ color: NSColor?) -> NSColor {
+  /// Nothing for the app's own pages. With less than 100 percent, the rest is the theme's own colour.
+  static func fit(_ color: NSColor?, _ percent: Int = 100) -> NSColor {
     guard let color = color?.usingColorSpace(.sRGB) else { return Style.ground }
-    return Style.color(shade(color, step(color, dark: true), .black), shade(color, step(color, dark: false), .white))
+    return Style.color(mix(shade(color, dark: true), percent, .darkAqua), mix(shade(color, dark: false), percent, .aqua))
   }
-  /// If light names suit the colour better than dark ones, as on red: with dark names it would have to turn pink.
-  static func isDeep(_ color: NSColor) -> Bool { step(color, dark: true) <= step(color, dark: false) }
+
+  /// For the light theme, a deep colour if light names suit it better than dark ones, as on red: with dark names it would have to turn pink. With a low percentage it is pale anyway.
+  static func deep(_ color: NSColor?, _ percent: Int) -> NSColor? {
+    guard let color = color?.usingColorSpace(.sRGB) else { return nil }
+    let mixed = mix(color, percent, .aqua)
+    return step(mixed, dark: true) <= step(mixed, dark: false) ? shade(mixed, dark: true) : nil
+  }
+
+  private static func mix(_ color: NSColor, _ percent: Int, _ look: NSAppearance.Name) -> NSColor {
+    var ground = Style.ground
+    NSAppearance(named: look)?.performAsCurrentDrawingAppearance { ground = NSColor(cgColor: Style.ground.cgColor)?.usingColorSpace(.sRGB) ?? ground }
+    return color == Style.ground ? ground : ground.blended(withFraction: CGFloat(percent) / 100, of: color) ?? ground
+  }
 
   /// How many twentieths darker or lighter it has to be for the names.
   private static func step(_ color: NSColor, dark: Bool) -> Int {
     (0...20).first { color.blended(withFraction: CGFloat($0) / 20, of: dark ? .black : .white).map { isReadable(dark ? 0.9 : 0.28, dark ? 7.5 : 5.5, on: $0) } ?? false } ?? 20
   }
   /// Without a colour of its own, such as white in the dark theme, it is the theme's. A grey in between would fit neither.
-  private static func shade(_ color: NSColor, _ step: Int, _ end: NSColor) -> NSColor {
-    step == 0 || color.saturationComponent > 0.2 ? color.blended(withFraction: CGFloat(step) / 20, of: end) ?? Style.ground : Style.ground
+  private static func shade(_ color: NSColor, dark: Bool) -> NSColor {
+    let step = step(color, dark: dark)
+    return step == 0 || color.saturationComponent > 0.2 ? color.blended(withFraction: CGFloat(step) / 20, of: dark ? .black : .white) ?? Style.ground : Style.ground
   }
 
   /// For names in this grey, as in `Style.onGlass`. Glass takes some of the contrast away, most of all from a dark colour.
