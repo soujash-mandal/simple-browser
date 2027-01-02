@@ -559,6 +559,7 @@ final class TabView: BarView {
   private(set) var selected = false { didSet { if selected != oldValue { showState(); strip?.needsLayout = true } } }
   private var hovered = false { didSet { if hovered != oldValue { showState() } } }
   fileprivate(set) var picked = false { didSet { if picked != oldValue { setAccessibilitySelected(picked); showState() } } } // With others, to close them together
+  var isMarked = false { didSet { if isMarked != oldValue { showState() } } } // Where Return goes from the search
   private var isNarrow = false
   private var isSmall: Bool { !selected && bounds.width < TabView.leastSelected } // Only the icon, in the middle
   private var wasJustSelected = false // By the click before this one
@@ -606,7 +607,7 @@ final class TabView: BarView {
 
   /// Only the selected tab and the one under the mouse can be closed, so the others have more room for their names.
   private func showState() {
-    title.textColor = selected || hovered || picked ? Style.text : Style.onGlass
+    title.textColor = selected || hovered || picked || isMarked ? Style.text : Style.onGlass
     close.contentTintColor = title.textColor
     needsLayout = true
     needsDisplay = true
@@ -657,9 +658,12 @@ final class TabView: BarView {
   }
 
   override func draw(_ dirtyRect: NSRect) {
-    guard selected ? position.isSide : hovered || picked else { return }
+    guard selected ? position.isSide : hovered || picked || isMarked else { return }
     (picked || selected ? Style.chosen : Style.hover).setFill()
     NSBezierPath(roundedRect: box, xRadius: Style.radius, yRadius: Style.radius).fill()
+    guard isMarked else { return }
+    Style.onGlass.setStroke()
+    NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: Style.radius - 0.5, yRadius: Style.radius - 0.5).stroke()
   }
 
   private var position: TabPosition { strip?.position ?? .top }
@@ -961,31 +965,83 @@ final class TabStrip: BarView, NSTextFieldDelegate {
 
   private var words: [Substring] { isSide ? search.stringValue.split(separator: " ") : [] }
   /// The tabs that have every word in their name or address. All of them while nothing is typed.
-  private var listed: [TabView] {
-    let words = words
-    return words.isEmpty ? tabs : tabs.filter { tab in words.allSatisfy { tab.title.stringValue.localizedStandardContains($0) || tab.address.localizedStandardContains($0) } }
+  private var found: [TabView] { words.isEmpty ? tabs : tabs.filter(isFound) }
+  private func isFound(_ tab: TabView) -> Bool { words.allSatisfy { tab.title.stringValue.localizedStandardContains($0) || tab.address.localizedStandardContains($0) } }
+  private var listed: [TabView] { words.isEmpty ? tabs : found + others }
+  private(set) var others: [TabView] = [] { didSet { oldValue.forEach { $0.removeFromSuperview() }; others.forEach(row.addSubview) } } // Found in other windows, below a line that says so
+  private let away = label("Other windows", 11, color: Style.onGlass, wraps: false)
+  private static let awayHeight: CGFloat = 26
+  private(set) weak var marked: TabView? { didSet { oldValue?.isMarked = false; marked?.isMarked = true } }
+
+  private func findOthers() {
+    let all = words.isEmpty ? [] : (NSApp.delegate as? AppDelegate)?.browsers.filter { $0 !== browser }.flatMap(\.tabs) ?? []
+    others = all.filter { isFound($0.view) }.map { tab in
+      let view = TabView()
+      view.show(tab.view.title.stringValue, icon: tab.view.icon.image, selected: false, hasSound: tab.hasSound, isMuted: tab.isMuted)
+      view.onSelect = { [weak self, weak tab] in
+        self?.clearSearch()
+        if let tab { TabSearch.show(tab) }
+      }
+      view.onClose = { [weak self, weak tab] in
+        tab?.view.onClose()
+        self?.search(again: true)
+      }
+      view.onMute = { [weak self, weak tab] in
+        tab?.view.onMute()
+        self?.search(again: true)
+      }
+      return view
+    }
   }
+
+  /// Option+T. Return alone goes to the last tab, and the same key leaves.
+  func toggleSearch(last: TabView?) {
+    let isOpen = search.currentEditor() != nil
+    clearSearch()
+    if isOpen { return onLeave() }
+    focusSearch()
+    marked = last
+    layoutSubtreeIfNeeded()
+    if let last { reveal(last) }
+  }
+
+  private func mark(_ step: Int) {
+    let listed = listed
+    guard !listed.isEmpty else { return }
+    let now = listed.firstIndex { $0 === marked } ?? (step > 0 ? -1 : 0)
+    marked = listed[(now + step + listed.count) % listed.count]
+    marked.map(reveal)
+  }
+
+  func controlTextDidEndEditing(_ notification: Notification) { marked = nil }
 
   @objc private func focusSearch() { window?.makeFirstResponder(search) }
   @objc private func clearSearch() {
     search.stringValue = ""
+    (marked, others) = (nil, [])
     seen.tab = nil // So the selected one comes into view
     needsLayout = true
   }
 
-  func controlTextDidChange(_ notification: Notification) {
+  func controlTextDidChange(_ notification: Notification) { search(again: false) }
+  private func search(again: Bool) {
     unpick() // Or one that is no longer listed could be closed with the others
+    findOthers()
+    marked = words.isEmpty ? nil : listed.first
     needsLayout = true
     layoutSubtreeIfNeeded()
-    scroll(to: 0)
+    if !again { scroll(to: 0) }
   }
 
   func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
     switch command {
     case #selector(NSResponder.insertNewline(_:)):
-      guard !words.isEmpty, let first = listed.first else { return true }
+      guard let to = marked else { return true }
       clearSearch()
-      first.onSelect()
+      onLeave()
+      to.onSelect()
+    case #selector(NSResponder.moveDown(_:)): mark(1)
+    case #selector(NSResponder.moveUp(_:)): mark(-1)
     case #selector(NSResponder.cancelOperation(_:)):
       if search.stringValue.isEmpty { onLeave() } else { clearSearch() }
     default: return false
@@ -1000,7 +1056,7 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   /// Shift+click picks all from the selected tab to this one, and Cmd+click adds or leaves out this one. The selected tab stays in front, so a page that is about to be closed doesn't load first.
   fileprivate func pick(_ tab: TabView, range: Bool) {
     drop()
-    let listed = listed, selected = listed.firstIndex(where: \.selected)
+    let listed = found, selected = listed.firstIndex(where: \.selected)
     guard let to = listed.firstIndex(of: tab) else { return }
     if range {
       let from = selected ?? to
@@ -1031,7 +1087,8 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   }
   private static let sideTab: CGFloat = 34
   private func length(of tab: TabView) -> CGFloat { tab.selected ? lengths.selected : lengths.other }
-  private var total: CGFloat { listed.map(length).reduce(0, +) }
+  private var hasAway: Bool { !words.isEmpty && !others.isEmpty }
+  private var total: CGFloat { listed.map(length).reduce(0, +) + (hasAway ? TabStrip.awayHeight : 0) }
 
   func press(_ tab: TabView, _ event: NSEvent) {
     drop() // In case macOS kept the end of the last one to itself
@@ -1086,14 +1143,17 @@ final class TabStrip: BarView, NSTextFieldDelegate {
   }
 
   private func place(of tab: TabView, at index: Int) -> CGFloat {
-    guard let held, held.tab === tab, let mouse = held.mouse else { return start + listed[..<index].map(length).reduce(0, +) }
+    guard let held, held.tab === tab, let mouse = held.mouse else { return start + listed[..<index].map(length).reduce(0, +) + (hasAway && others.contains(tab) ? TabStrip.awayHeight : 0) }
     let size = length(of: tab), first = start + scrolled // Never further than what shows
     return min(max((along(row.convert(mouse, from: nil)) - held.grip * size).rounded(), first), first + min(total, room) - size)
   }
 
   private func arrange(slides: Bool = false) {
     let listed = listed
-    for tab in tabs { tab.isHidden = !listed.contains(tab) }
+    for tab in tabs + others { tab.isHidden = !listed.contains(tab) }
+    if away.superview == nil { row.addSubview(away) }
+    away.isHidden = !hasAway
+    if hasAway { away.frame = NSRect(x: 2 * Style.gap - 2, y: start + found.map(length).reduce(0, +) + 8, width: max(0, bounds.width - 3 * Style.gap), height: 16) }
     for (index, tab) in listed.enumerated() {
       let old = along(tab.frame.origin), place = place(of: tab, at: index), length = length(of: tab), top = position == .top ? Style.gap / 2 : 0
       tab.frame = isSide ? NSRect(x: 0, y: place, width: bounds.width, height: length) : NSRect(x: place, y: top, width: length, height: Style.stripHeight - top)
@@ -1131,7 +1191,7 @@ final class TabStrip: BarView, NSTextFieldDelegate {
     guard total > room else { return super.scrollWheel(with: event) }
     let way = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
     scroll(to: scrolled - way * (event.hasPreciseScrollingDeltas ? 1 : TabView.least))
-    tabs.forEach { $0.findMouse() }
+    listed.forEach { $0.findMouse() }
   }
 
   override func layout() {

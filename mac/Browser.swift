@@ -473,13 +473,14 @@ final class BrowserWindow: NSWindow {
     select(tab)
   }
 
-  /// Over this window, for the tabs of all. Not over a question or a video that fills the screen.
+  /// In the search above the tabs at a side, and else in a list over this window. Both find the tabs of all windows. Not over a question or a video that fills the screen.
   @objc func searchTabs(_ sender: Any?) {
     guard window.attachedSheet == nil, active.page.window === window else { return }
     suggestions.hide()
     panel.hide()
     picker.hide()
     sitePanel.hide()
+    if strip.position.isSide { return strip.toggleSearch(last: tabs.filter { $0 !== active }.max { $0.used < $1.used }?.view) }
     TabSearch.shared.open(over: self)
   }
 

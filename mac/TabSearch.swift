@@ -1,6 +1,6 @@
 import AppKit
 
-/// Option+T: finds an open tab of any window. Without a word, the tabs used last come first, so Return alone goes back to the last one.
+/// Option+T with the tabs at the top or bottom: finds an open tab of any window. Without a word, the tabs used last come first, so Return alone goes back to the last one.
 final class TabSearch: NSPanel, NSTextFieldDelegate {
   static let shared = TabSearch()
   private static let most = 8 // Rows that show at once
@@ -118,6 +118,9 @@ final class TabSearch: NSPanel, NSTextFieldDelegate {
 
   private func go(to tab: Tab) {
     hide()
+    TabSearch.show(tab)
+  }
+  static func show(_ tab: Tab) {
     guard let browser = tab.browser, browser.tabs.contains(where: { $0 === tab }) else { return }
     browser.window.makeKeyAndOrderFront(nil)
     if tab !== browser.active { browser.select(tab) }

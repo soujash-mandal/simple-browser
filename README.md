@@ -52,7 +52,7 @@ The button with three dots at the top right has most of these in a menu, and ope
 
 ## Finding and reopening tabs
 
-**Option+T** shows the open tabs of all windows, the ones you used last first. Return goes to the first one, so Option+T and Return takes you back to the tab you came from. Type some words of a name or address to find another, and choose with the arrow keys or a click. Esc or Option+T closes the list.
+**Option+T** finds an open tab. Return alone takes you back to the tab you came from. Type some words of a name or address to find another, also in your other windows, and choose with the arrow keys or a click. Option+T again leaves the search. With the tabs at the left or right, it is the search above the tabs. With the tabs at the top or bottom, it is a list over the page, with the ones you used last first.
 
 **Cmd+Shift+T** opens the tab you closed last, in its old place and with its pages to go back to. Press it again for the one before. A window that you closed comes back with all its tabs. **Recently Closed** has the last ten, in the menu with three dots, in the History menu, and below the tabs when they are at the left or right. They are kept only until you quit the app or clear the history.
 
