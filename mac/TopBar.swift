@@ -690,6 +690,9 @@ final class WindowContent: BarView {
     self.strip = strip
     super.init(Style.ground)
     [page, handle].forEach(addSubview)
+    page.wantsLayer = true
+    page.layer?.masksToBounds = true
+    page.layer?.cornerCurve = .continuous
   }
   required init?(coder: NSCoder) { fatalError() }
 
@@ -705,6 +708,10 @@ final class WindowContent: BarView {
       strip.frame = position.isSide ? NSRect(x: tabs.minX + Style.gap, y: Style.gap, width: tabs.width - 2 * Style.gap, height: max(0, tabs.height - 2 * Style.gap)) : tabs
       handle.frame = NSRect(x: position == .left ? strip.frame.maxX : tabs.minX, y: 0, width: Style.gap, height: tabs.height) // Beside the page, which has cursors of its own
     }
+    if position.isSide { // The page is an island too, as high as the tabs
+      rest = NSRect(x: position == .left ? rest.minX : rest.minX + Style.gap, y: strip.frame.minY, width: max(0, rest.width - Style.gap), height: strip.frame.height)
+    }
+    page.layer?.cornerRadius = position.isSide ? Style.island : 0
     if page.frame != rest { page.frame = rest }
   }
 }
@@ -1086,8 +1093,8 @@ final class AddressRow: BarView {
   let address: NSTextField = AddressField()
   let menuButton, pluginsButton: OpenerButton
   let update: UpdateButton
-  private let history = glassPlate(Style.piece / 2), leading = glassPlate(Style.piece / 2) // Behind Back and Forward, and the other buttons before the address
-  private let tools = glassPlate(Style.piece / 2), library = glassPlate(Style.piece / 2) // After it: behind the extensions and the video tools, and what keeps a page
+  private let history = glassPlate(Style.piece / 2), again = glassPlate(Style.piece / 2), house = glassPlate(Style.piece / 2) // Behind Back and Forward, Reload, and Home
+  private let tools = glassPlate(Style.piece / 2), player = glassPlate(Style.piece / 2), library = glassPlate(Style.piece / 2) // After the address: behind the extensions, the video tools, and what keeps a page
   private let last = glassPlate(Style.piece / 2) // Behind the menu's button, and Update while there is one
   private let split = BarView(Style.split)
   private let plate = ColorView(Style.accentPlate) // The colour of that piece while there is an update
@@ -1115,7 +1122,7 @@ final class AddressRow: BarView {
     collection = IconButton("rectangle.stack", "Go to Collection", browser, #selector(Browser.openSiteCollection(_:)))
     bookmark = IconButton("bookmark", "Bookmark This Page (⇧⌘D)", browser, #selector(Browser.toggleBookmark(_:)))
     super.init(Style.ground)
-    [history, leading, tools, library, plate, last].forEach(addSubview)
+    [history, again, house, tools, player, library, plate, last].forEach(addSubview)
     plate.layer?.cornerRadius = Style.piece / 2
     let glass = glassPlate(Style.piece / 2)
     glass.autoresizingMask = [.width, .height]
@@ -1215,9 +1222,10 @@ final class AddressRow: BarView {
     forward.frame = NSRect(origin: NSPoint(x: split.frame.maxX, y: pieceTop), size: half)
     history.frame = back.frame.union(forward.frame)
     reload.frame.origin = NSPoint(x: history.frame.maxX + Style.gap + edge, y: top)
-    home.frame.origin = NSPoint(x: reload.frame.maxX + Style.tight, y: top)
-    leading.frame = reload.frame.union(home.frame).insetBy(dx: -edge, dy: -edge)
-    let x = leading.frame.maxX + Style.gap
+    again.frame = reload.frame.insetBy(dx: -edge, dy: -edge)
+    home.frame.origin = NSPoint(x: again.frame.maxX + Style.gap + edge, y: top)
+    house.frame = home.frame.insetBy(dx: -edge, dy: -edge)
+    let x = house.frame.maxX + Style.gap
     menuButton.frame.origin = NSPoint(x: bounds.width - Style.control - Style.gap - edge, y: top)
     let height = address.intrinsicContentSize.height
     // In a narrow window the address comes first. All that is left out is in the menu too, except the video tools.
@@ -1229,19 +1237,18 @@ final class AddressRow: BarView {
     menuButton.contentTintColor = update.isHidden ? Style.text : Style.accentText
     collection.frame.origin = NSPoint(x: last.frame.minX - Style.gap - edge - Style.control, y: top)
     save.frame.origin = NSPoint(x: collection.frame.minX - Style.tight - Style.control, y: top)
-    let step = Style.control + Style.tight, island = step + Style.gap + edge // What one more button takes, and one that starts a piece
+    let step = Style.control + Style.tight, island = Style.piece + Style.gap // What one more button takes, and one on a piece of its own
     let room = save.frame.minX - edge - Style.gap - x - 160 // If only one of the two fits, it is the video's tools, as the menu has the download
     download.isHidden = room < step + (hasVideo ? island : 0)
     video.isHidden = room < island + (hasVideo ? 0 : step)
     download.frame.origin = NSPoint(x: save.frame.minX - step, y: top)
     let first = (download.isHidden ? save : download).frame.minX - edge
     library.frame = NSRect(x: first, y: pieceTop, width: collection.frame.maxX + edge - first, height: Style.piece)
-    let last = first - Style.gap - edge // Where the tools end
+    player.isHidden = video.isHidden
+    player.frame = NSRect(x: first - island, y: pieceTop, width: Style.piece, height: Style.piece)
+    video.frame.origin = NSPoint(x: player.frame.minX + edge, y: top)
+    let after = video.isHidden ? library : player, last = after.frame.minX - Style.gap - edge // Where the extensions end
     var next = last + Style.tight
-    if !video.isHidden {
-      next -= step
-      video.frame.origin = NSPoint(x: next, y: top)
-    }
     pluginsButton.isHidden = !Plugins.isSupported || next - step - edge - Style.gap - x < 160
     if !pluginsButton.isHidden {
       next -= step
@@ -1256,7 +1263,7 @@ final class AddressRow: BarView {
     }
     tools.isHidden = next > last
     tools.frame = NSRect(x: next - edge, y: pieceTop, width: max(0, last + edge - (next - edge)), height: Style.piece)
-    let end = (tools.isHidden ? library : tools).frame.minX - Style.gap
+    let end = (tools.isHidden ? after : tools).frame.minX - Style.gap
     let width = min(AddressRow.widest, max(0, end - x))
     field.frame = NSRect(x: max(x, min(end - width, ((bounds.width - width) / 2).rounded())), y: pieceTop, width: width, height: Style.piece) // In the middle of the window, if nothing is there
     bookmark.frame.origin = NSPoint(x: field.frame.maxX - edge - Style.control, y: top)
