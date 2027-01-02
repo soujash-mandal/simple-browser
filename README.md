@@ -96,7 +96,7 @@ The app looks only at its own place on your Mac, not at GitHub.
 ## History and suggestions
 
 **Cmd+Y** shows the pages you have visited in a tab of its own, at `simple-browser://history`.
-The address bar suggests pages you have visited. Suggestions come only from your own history, and what you type is not sent anywhere until you press Return. Text that is not an address then goes to your search engine: DuckDuckGo, unless you changed it in Settings.
+The address bar shows a short address, such as `youtube.com`. Click it to see and copy the whole one. It suggests pages you have visited. Suggestions come only from your own history, and what you type is not sent anywhere until you press Return. Text that is not an address then goes to your search engine: DuckDuckGo, unless you changed it in Settings.
 The last 10,000 pages are kept in one file on your Mac, `~/Library/Application Support/Simple Browser/history.json`.
 The icons of those sites (at most 1,000, with a large one too for a site in your shortcuts) are kept next to it, in `icons`, and go when a site's last page is removed.
 You can remove single pages on the history page, or everything with **Clear History**. Cookies stay, so you stay signed in to sites.

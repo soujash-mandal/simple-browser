@@ -1059,7 +1059,7 @@ private final class FieldIcon: NSImageView {
   override func mouseDown(with event: NSEvent) { sendAction(action, to: target) }
 }
 
-/// While nobody types in it, the site's name stands out from the rest of the address. The text itself stays whole, also for copying.
+/// While nobody types in it, the address is short, as youtube.com, and the site's name stands out from the rest. The text itself stays whole, also for copying.
 private final class AddressCell: NSTextFieldCell {
   override func drawInterior(withFrame frame: NSRect, in view: NSView) {
     guard (view as? NSTextField)?.currentEditor() == nil, let text = AddressCell.shown(stringValue) else { return super.drawInterior(withFrame: frame, in: view) }
@@ -1069,11 +1069,14 @@ private final class AddressCell: NSTextFieldCell {
   /// Nothing if it is not the address of a website.
   static func shown(_ address: String) -> NSAttributedString? {
     guard let parts = URLComponents(string: address), ["http", "https"].contains(parts.scheme), parts.string == address, var host = parts.rangeOfHost, !host.isEmpty else { return nil }
-    if address[host].hasPrefix("www.") { host = address.index(host.lowerBound, offsetBy: 4)..<host.upperBound }
+    let whole = host
+    if address[host].hasPrefix("www."), address[host].dropFirst(4).contains(".") { host = address.index(host.lowerBound, offsetBy: 4)..<host.upperBound } // www.com is a site too
     let line = NSMutableParagraphStyle()
     line.lineBreakMode = .byTruncatingTail
     let text = NSMutableAttributedString(string: address, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: Style.onGlass, .paragraphStyle: line])
     text.addAttribute(.foregroundColor, value: Style.text, range: NSRange(host, in: address))
+    if parts.path == "/", address.hasSuffix("/"), parts.query == nil, parts.fragment == nil { text.deleteCharacters(in: NSRange(location: text.length - 1, length: 1)) }
+    text.deleteCharacters(in: NSRange(whole.lowerBound..<host.lowerBound, in: address))
     if parts.scheme == "https" { text.deleteCharacters(in: NSRange(location: 0, length: 8)) } // One without encryption keeps its http://
     return text
   }
