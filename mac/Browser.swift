@@ -74,6 +74,10 @@ private final class PageView: WKWebView, Painted {
   }
   required init?(coder: NSCoder) { fatalError() }
   func paint() { underPageBackgroundColor = Style.ground }
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    PageFullScreen.moved(self)
+  }
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()
     repaint()

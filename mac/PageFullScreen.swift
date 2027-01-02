@@ -4,6 +4,8 @@ import WebKit
 /// This is about WebKit's own window, so if a later macOS does it another way, the video just goes full screen with the slide again.
 @MainActor enum PageFullScreen {
   private static var grounds: [NSWindow: NSWindow] = [:] // Black, behind each video: WebKit leaves out the strip beside the camera
+  private static var leaving: (window: NSWindow, page: WKWebView, picture: Any)? // On its way back to its tab, with the page as it looked before
+  private static var covers: [NSWindow: NSView] = [:] // That picture, until WebKit has drawn the page again
   private static var before: NSApplication.PresentationOptions?
 
   static let setUp: Void = {
@@ -24,6 +26,7 @@ import WebKit
       DispatchQueue.main.async { window.delegate?.windowDidEnterFullScreen?(Notification(name: NSWindow.didEnterFullScreenNotification, object: window)) }
     }
     set(exit) { window, _ in
+      if let page = page(in: window.contentView), let picture = picture(for: window) { leaving = (window, page, picture) }
       DispatchQueue.main.async { window.delegate?.windowDidExitFullScreen?(Notification(name: NSWindow.didExitFullScreenNotification, object: window)) }
     }
     set(out) { window, sender in // Also when the tab is closed or its page crashes
@@ -52,12 +55,38 @@ import WebKit
     }
   }
 
+  /// WebKit would leave the black up until the page is drawn again, which takes a while on a busy page.
+  static func moved(_ page: WKWebView) {
+    guard let (window, leaver, picture) = leaving, leaver === page, let home = page.window, home !== window else { return }
+    leaving = nil
+    let cover = NSView(frame: page.bounds)
+    cover.wantsLayer = true
+    cover.layer?.contents = picture
+    page.addSubview(cover) // So it goes with its tab
+    window.orderOut(nil)
+    covers[window] = cover // WebKit orders the window out itself when it is done
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak cover] in cover?.removeFromSuperview() } // If it never is
+  }
+
+  private static func page(in view: NSView?) -> WKWebView? {
+    view as? WKWebView ?? view?.subviews.lazy.compactMap { page(in: $0) }.first
+  }
+
+  /// The one that WebKit shows in the tab while the video fills the screen.
+  private static func picture(for window: NSWindow) -> Any? {
+    let name = NSSelectorFromString("webViewPlaceholder")
+    guard let controller = window.windowController, controller.responds(to: name) else { return nil }
+    return (controller.perform(name)?.takeUnretainedValue() as? NSView)?.layer?.contents
+  }
+
   /// Before its tab closes, or the window stays on the screen without the page.
   static func close(_ page: WKWebView) {
     if let window = page.window, grounds[window] != nil { window.orderOut(nil) }
   }
 
   private static func leave(_ window: NSWindow) {
+    if leaving?.window === window { leaving = nil }
+    covers.removeValue(forKey: window)?.removeFromSuperview()
     grounds.removeValue(forKey: window)?.orderOut(nil) // The window stays without a title bar, for the next time
     if grounds.isEmpty, let options = before {
       NSApp.presentationOptions = options

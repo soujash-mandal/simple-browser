@@ -94,7 +94,7 @@ In Settings you can also clear only the last hour or today. That removes the pag
 
 A page just appears. Some sites, such as YouTube, slide or fade from one page to the next, and the app skips that on every site. Swiping back or forward with two fingers still moves the page along with your fingers.
 
-A video that goes full screen also fills the screen at once, without sliding to a desktop of its own. It closes with Esc, or when you open another tab.
+A video that goes full screen also fills the screen at once, without sliding to a desktop of its own. It closes with Esc, and the page is back right away. It also closes when you open another tab.
 
 If a page can't be opened, Back returns to the page you were on. If a page crashes, it loads again by itself. If it crashes twice within half a minute, or came from a form, it waits for you to reload it.
 
