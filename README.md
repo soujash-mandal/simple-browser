@@ -74,7 +74,7 @@ And these can be set there. Until you change them, the browser works as it alway
 ## Site permissions
 
 A site has to ask before it can use your location, camera or microphone. Choose **Allow** or **Block**, and the browser remembers it for that site. Closing the tab instead says no only this once.
-To change it later, click the two switches at the start of the address bar, or use the tile in Settings for any site. **Site Permissions** in the menu with three dots has the same choices. Blocking stops a camera or microphone that is in use. For the location, reload the page.
+To change it later, click the two switches at the start of the address bar, or use the tile in Settings for any site. **Site Settings…** under those switches opens a page with only that site's settings, in a tab of its own. It also clears the site's cookies and data. **Site Permissions** in the menu with three dots has the same choices. Blocking stops a camera or microphone that is in use. For the location, reload the page.
 Something from another site inside a page can only ask if the page lets it, and then it asks in the name of the page's site.
 
 macOS asks too, the first time that any site wants one of these, and it may ask again after an update of the app. For the camera and microphone, it asks before the browser does. If you said no to macOS, no site gets it until you turn it on in System Settings, under Privacy & Security.

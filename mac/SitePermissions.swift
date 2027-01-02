@@ -52,12 +52,12 @@ enum SitePermission: String, CaseIterable {
   static func forget() { answers = [:] }
 
   /// The address up to the path. Another port is another site, and so is http. Only the web has any.
-  static func site(_ scheme: String?, _ host: String?, _ port: Int?) -> String? {
+  nonisolated static func site(_ scheme: String?, _ host: String?, _ port: Int?) -> String? {
     guard let scheme = scheme?.lowercased(), ["http", "https"].contains(scheme), let host = host?.lowercased(), !host.isEmpty else { return nil }
     let port = port ?? 0
     return "\(scheme)://\(host)" + ([0, scheme == "https" ? 443 : 80].contains(port) ? "" : ":\(port)")
   }
-  static func site(of url: URL?) -> String? { site(url?.scheme, url?.host, url?.port) }
+  nonisolated static func site(of url: URL?) -> String? { site(url?.scheme, url?.host, url?.port) }
 
   static func name(of site: String) -> String { site.replacingOccurrences(of: "https://", with: "") }
 
@@ -109,28 +109,29 @@ extension Browser {
     let isSafe = url.scheme?.lowercased() == "https" && active.page.hasOnlySecureContent
     let connection = NSMenuItem(title: isSafe ? "Connection Is Secure" : "Connection Is Not Secure", action: nil, keyEquivalent: "") // Without an action it is grey
     connection.image = NSImage(systemSymbolName: isSafe ? "lock" : "lock.open", accessibilityDescription: nil)
-    let clear = ActionItem("Clear Cookies and Site Data…") { [weak self] in self?.askToClearData(of: host) }
+    let clear = ActionItem("Clear Cookies and Site Data…") { [weak self] in self?.askToClearData(of: host, in: self?.active.page) }
     clear.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
-    let settings = ActionItem("Settings…") { [weak self] in self?.openSettings(nil) }
+    let settings = ActionItem("Site Settings…") { [weak self] in self?.openSettings(of: site) }
     settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
     let menu = NSMenu(title: "Site Permissions")
     menu.items = [.sectionHeader(title: SitePermissions.name(of: site)), connection, .separator()] + permissionItems(for: site) + [.separator(), clear, settings]
     return menu
   }
 
-  private func askToClearData(of host: String) {
-    let page = active.page
+  /// Without a page, those that are open stay as they are.
+  func askToClearData(of host: String, in page: WKWebView? = nil) {
     Task {
       let found = await SiteData.records(of: host)
       guard let name = found.first?.displayName else { return showNote("\(host) keeps no cookies or data on this Mac") }
       let alert = NSAlert()
       alert.messageText = "Clear the cookies and data of \(name)?"
-      alert.informativeText = "This signs you out of \(name) and everything under it, and reloads the page. It can't be undone."
+      alert.informativeText = "This signs you out of \(name) and everything under it\(page == nil ? ". Pages that are open change when you reload them." : ", and reloads the page.") It can't be undone."
       alert.addButton(withTitle: "Clear").hasDestructiveAction = true
       alert.addButton(withTitle: "Cancel")
       guard alert.runModal() == .alertFirstButtonReturn else { return }
       await SiteData.clear(found)
-      page.reload()
+      page?.reload()
+      if page == nil { showNote("Cleared the cookies and data of \(name)") }
     }
   }
 

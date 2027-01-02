@@ -68,7 +68,7 @@ import WebKit
   // MARK: Kept icons
 
   /// The site a host belongs to, the same with and without www.
-  static func site(of host: String?) -> String {
+  nonisolated static func site(of host: String?) -> String {
     let host = host?.lowercased() ?? ""
     return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
   }

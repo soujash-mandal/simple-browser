@@ -226,7 +226,7 @@ final class SettingsView: BarView, OwnView {
 protocol TilePart: NSView { func height(_ width: CGFloat) -> CGFloat }
 
 /// A rounded box with a small title, its parts below each other, and maybe one more at the bottom.
-private final class SettingsTile: BarView {
+final class SettingsTile: BarView {
   let span: Int // In columns
   private static let inset = 2 * Style.gap, space: CGFloat = 12
   private let icon = NSImageView(), name: NSTextField

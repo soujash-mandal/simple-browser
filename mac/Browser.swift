@@ -572,6 +572,7 @@ final class BrowserWindow: NSWindow {
   @objc func openCollections(_ sender: Any?) { showNew(.collections) } // There can be many, each at its own folder or site
   @objc func openExtensions(_ sender: Any?) { show(.extensions) }
   @objc func openSettings(_ sender: Any?) { show(.settings) }
+  func openSettings(of site: String) { show(.site(site)) }
 
   /// For what open pages load from now on. What they show already changes with a reload.
   @objc private func adsChanged() {
@@ -619,6 +620,7 @@ final class BrowserWindow: NSWindow {
     case .collections: return CollectionsView(self)
     case .extensions: return ExtensionsView(self)
     case .settings: return SettingsView(self)
+    case .site(let site): return SiteSettingsView(self, site)
     case .history:
       let view = HistoryView()
       view.onOpen = { [weak self] url, newTab in

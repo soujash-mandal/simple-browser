@@ -2,21 +2,36 @@ import WebKit
 
 /// The app's own pages, such as simple-browser://collections. WebKit loads an empty page for each, so its tab, address, Back and Forward
 /// work as for any other. The app shows a view of its own over it, or for home the same as in an empty tab.
-enum OwnPage: String {
+enum OwnPage: Equatable {
   case home, collections, history, extensions, settings
+  case site(String) // The settings of one, as SitePermissions names it: simple-browser://site?of=https://example.com
   static let scheme = "simple-browser"
 
   init?(_ url: URL?) {
     guard let url, OwnPage.has(url), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), ["", "/"].contains(parts.path),
-          parts.query == nil, parts.fragment == nil, parts.user == nil, parts.port == nil, let name = parts.host?.lowercased(),
-          let page = name == "videos" ? OwnPage.collections : OwnPage(rawValue: name) else { return nil } // The old name of that page
+          parts.fragment == nil, parts.user == nil, parts.port == nil, let name = parts.host?.lowercased() else { return nil }
+    if name == "site" {
+      guard let items = parts.queryItems, items.count == 1, items[0].name == "of", let site = SitePermissions.site(of: items[0].value.flatMap { URL(string: $0) }) else { return nil }
+      self = .site(site)
+      return
+    }
+    guard parts.query == nil, let page = name == "videos" ? .collections : [OwnPage.home, .collections, .history, .extensions, .settings].first(where: { $0.name == name }) else { return nil } // The old name of that page
     self = page
   }
 
   static func has(_ url: URL?) -> Bool { url?.scheme?.lowercased() == scheme }
 
-  var url: URL { URL(string: "\(OwnPage.scheme)://\(rawValue)")! }
-  var title: String { self == .home ? "New Tab" : rawValue.capitalized }
+  private var name: String { if case .site = self { "site" } else { "\(self)" } }
+  var url: URL {
+    var parts = URLComponents()
+    (parts.scheme, parts.host) = (OwnPage.scheme, name)
+    if case .site(let site) = self { parts.queryItems = [URLQueryItem(name: "of", value: site)] }
+    return parts.url!
+  }
+  var title: String {
+    if case .site(let site) = self { return "Settings for \(SiteIcon.site(of: URL(string: site)?.host))" }
+    return self == .home ? "New Tab" : name.capitalized
+  }
   var icon: NSImage? { NSImage(systemSymbolName: self == .home ? "house" : self == .collections ? "rectangle.stack" : self == .history ? "clock" : self == .extensions ? "puzzlepiece.extension" : "gearshape", accessibilityDescription: nil) }
 }
 
