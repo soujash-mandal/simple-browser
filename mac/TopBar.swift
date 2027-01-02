@@ -262,6 +262,51 @@ class OpenerButton: IconButton {
   }
 }
 
+/// Two switches. Under the mouse their knobs start to move, and while the panel is open they are at the other side, in the accent colour.
+final class SiteButton: OpenerButton {
+  var isOpen = false { didSet { if isOpen != oldValue { setAccessibilityExpanded(isOpen); repaint() } } }
+  private let tracks = CAShapeLayer(), knobs = [CALayer(), CALayer()]
+
+  init(_ target: AnyObject, _ action: Selector) {
+    super.init("switch.2", "Site Permissions", target, action)
+    image = nil
+    setAccessibilityLabel("Site Permissions")
+    let shape = CGMutablePath(), middle = Style.control / 2
+    for y in [-3.9, 3.9] { shape.addRoundedRect(in: CGRect(x: middle - 7, y: middle + y - 2.9, width: 14, height: 5.8), cornerWidth: 2.9, cornerHeight: 2.9) }
+    tracks.path = shape
+    tracks.lineWidth = 1.3
+    layer?.addSublayer(tracks)
+    for knob in knobs {
+      knob.bounds = CGRect(x: 0, y: 0, width: 5.8, height: 5.8)
+      knob.cornerRadius = 2.9
+      layer?.addSublayer(knob)
+    }
+    setAccessibilityExpanded(false)
+    repaint()
+  }
+  required init?(coder: NSCoder) { fatalError() }
+
+  override func paint() {
+    super.paint()
+    if isOpen { layer?.backgroundColor = Style.accentPlate.cgColor }
+    let color = (isOpen ? Style.accentText : Style.text).cgColor, middle = Style.control / 2
+    let way: CGFloat = isOpen ? -1 : isEnabled && hovered && !ReloadButton.reduceMotion ? 0.3 : 1 // From one side to the other
+    CATransaction.begin()
+    CATransaction.setDisableActions(ReloadButton.reduceMotion || window == nil)
+    CATransaction.setAnimationDuration(0.22)
+    CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
+    tracks.strokeColor = color
+    tracks.fillColor = isOpen ? Style.accentPlate.cgColor : CGColor.clear
+    tracks.opacity = isEnabled ? 1 : 0.35
+    for (knob, side) in zip(knobs, [-1.0, 1]) {
+      knob.backgroundColor = color
+      knob.opacity = tracks.opacity
+      knob.position = CGPoint(x: middle + side * way * 4.1, y: middle + side * 3.9)
+    }
+    CATransaction.commit()
+  }
+}
+
 /// For a plugin: its own icon, and the few letters or digits that it wants to show.
 final class PluginButton: OpenerButton {
   let id: String
@@ -1101,7 +1146,7 @@ final class AddressRow: BarView {
   private let last = glassPlate(Style.piece / 2) // Behind the menu's button, and Update while there is one
   private let split = BarView(Style.split)
   private let plate = ColorView(Style.accentPlate) // The colour of that piece while there is an update
-  let site, video: OpenerButton, download: DownloadButton, save, collection, bookmark: IconButton
+  let site: SiteButton, video: OpenerButton, download: DownloadButton, save, collection, bookmark: IconButton
   private static let widest: CGFloat = 560 // The address
   private var hasVideo = false
   var start = Style.gap { didSet { needsLayout = true } } // Further in when the window buttons are beside it
@@ -1121,7 +1166,7 @@ final class AddressRow: BarView {
     menuButton.setAccessibilityLabel("Menu")
     pluginsButton = OpenerButton("puzzlepiece.extension", "Extensions", browser, #selector(Browser.openPlugins(_:)))
     update = UpdateButton(browser, #selector(Browser.updateApp(_:)))
-    site = OpenerButton("switch.2", "Site Permissions", browser, #selector(Browser.openSiteMenu(_:)))
+    site = SiteButton(browser, #selector(Browser.openSitePanel(_:)))
     video = OpenerButton("play.rectangle", "Video Tools", browser, #selector(Browser.openVideoPanel(_:)))
     download = DownloadButton(browser, #selector(Browser.openDownload(_:)))
     save = IconButton("plus.circle", "Save to Collection (⌘D)", browser, #selector(Browser.savePage(_:)))

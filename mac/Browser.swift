@@ -138,6 +138,7 @@ final class BrowserWindow: NSWindow {
   static var dataStore = WKWebsiteDataStore.default()
   private lazy var panel = VideoPanel(self)
   private(set) lazy var picker = FolderPicker(self)
+  private(set) lazy var sitePanel = SitePanel(self)
   private let toast = Toast()
   let suggestions = SuggestionList()
   var typing = "" // What was really typed, without the part that was filled in
@@ -246,6 +247,7 @@ final class BrowserWindow: NSWindow {
     suggestions.hide()
     panel.hide()
     picker.hide()
+    sitePanel.hide()
     row.address.abortEditing()
     strip.position = position
     titlePlace.fullScreenMinHeight = TitleBar.height
@@ -356,6 +358,7 @@ final class BrowserWindow: NSWindow {
     strip.unpick()
     panel.hide()
     picker.hide()
+    sitePanel.hide()
     let old = active
     if old !== tab, let full = old?.page.window, full !== window { full.cancelOperation(nil) } // Or its video stays over this tab
     active = tab
@@ -554,6 +557,7 @@ final class BrowserWindow: NSWindow {
     suggestions.hide()
     panel.hide()
     picker.hide()
+    sitePanel.hide()
     if let id = (sender as? PluginButton)?.id ?? (sender as? NSMenuItem)?.representedObject as? String { Plugins.press(id, in: self) }
   }
 
@@ -692,6 +696,7 @@ final class BrowserWindow: NSWindow {
     panel.hide()
     let wasOpen = picker.isOpen
     picker.hide()
+    sitePanel.hide()
     if picker.button === button, wasOpen || ProcessInfo.processInfo.systemUptime - picker.closedAt < 0.3 { return true }
     if NSApp.mainWindow !== window { window.makeKeyAndOrderFront(nil) }
     return false
@@ -823,10 +828,15 @@ final class BrowserWindow: NSWindow {
     if let menu = (NSApp.delegate as? AppDelegate)?.makeMoreMenu(for: self) { show(menu, under: row.menuButton) }
   }
 
-  /// Under its button, with their left edges in line.
-  @objc func openSiteMenu(_ sender: Any?) {
+  @objc func openSitePanel(_ sender: Any?) {
     suggestions.hide()
-    makeSiteMenu()?.popUp(positioning: nil, at: NSPoint(x: 0, y: row.site.bounds.maxY + Style.gap), in: row.site)
+    panel.hide()
+    picker.hide()
+    let wasOpen = sitePanel.isOpen
+    sitePanel.hide()
+    if wasOpen || ProcessInfo.processInfo.systemUptime - sitePanel.closedAt < 0.3 { return } // The click was only to close it
+    if NSApp.mainWindow !== window { window.makeKeyAndOrderFront(nil) }
+    if let page = webPage { sitePanel.open(for: page, under: row.site) }
   }
 
   private func show(_ menu: NSMenu, under button: NSButton) {
@@ -858,6 +868,7 @@ final class BrowserWindow: NSWindow {
              save: page != nil, isSaved: page.flatMap(Collections.shared.item) != nil, collection: site.flatMap { Collections.shared.has($0) ? $0 : nil }, isMarked: page.flatMap(Bookmarks.shared.bookmark) != nil)
     if panel.shownDownload === active.download, download.isAboutThisPage { panel.item = item ?? page.flatMap(Collections.shared.item) }
     panel.refresh()
+    sitePanel.refresh()
   }
 
   /// The tab's own, or the one that replaces or saves this page's video for its card.
@@ -903,6 +914,7 @@ final class BrowserWindow: NSWindow {
     let wasOpen = panel.isOpen
     panel.hide()
     picker.hide()
+    sitePanel.hide()
     if panel.button === button, wasOpen || ProcessInfo.processInfo.systemUptime - panel.closedAt < 0.3 { return true }
     if NSApp.mainWindow !== window { window.makeKeyAndOrderFront(nil) }
     return false
@@ -1236,7 +1248,7 @@ final class BrowserWindow: NSWindow {
   func windowDidMove(_ notification: Notification) { suggestions.hide() }
   func windowDidResignKey(_ notification: Notification) { suggestions.pause() }
   func windowDidBecomeKey(_ notification: Notification) { resumeSuggestions(); showUpdate(); Plugins.focused(self) }
-  func windowWillEnterFullScreen(_ notification: Notification) { suggestions.hide(); panel.hide(); picker.hide() }
+  func windowWillEnterFullScreen(_ notification: Notification) { suggestions.hide(); panel.hide(); picker.hide(); sitePanel.hide() }
 
   func windowDidResize(_ notification: Notification) {
     strip?.drop() // macOS no longer tells a tab or bookmark when the mouse is let go
@@ -1245,6 +1257,7 @@ final class BrowserWindow: NSWindow {
     suggestions.hide()
     panel.hide()
     picker.hide()
+    sitePanel.hide()
     fitBars()
   }
 

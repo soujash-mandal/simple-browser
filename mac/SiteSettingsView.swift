@@ -6,20 +6,17 @@ final class SiteSettingsView: BarView, OwnView {
 
   private let scroll = NSScrollView(), all = BarView()
   private let icon = NSImageView(), name: NSTextField, address: NSTextField
-  private let choices: [ChoiceControl], tiles: [SettingsTile]
+  private let permissions: PermissionList, tiles: [SettingsTile]
 
   init(_ browser: Browser, _ site: String) {
     let host = URL(string: site)?.host ?? ""
     name = label(SiteIcon.site(of: host), 22, .semibold, wraps: false)
     address = label(site, 12, color: Style.dim, wraps: false)
-    let values: [Bool?] = [nil, true, false]
-    choices = SitePermission.supported.map { what in
-      ChoiceControl(what.title, ["Ask", "Allow", "Block"], { values.firstIndex(of: SitePermissions.answer(what, for: site)) }) { SitePermissions.set(values[$0], what, for: site) }
-    }
+    permissions = PermissionList(site)
     let clear = TextButton("Clear…", "Clear Cookies and Site Data…") { [weak browser] in browser?.askToClearData(of: host) }
     let more = TextButton("Open Settings") { [weak browser] in browser?.openSettings(nil) }
     tiles = [
-      SettingsTile("Permissions", "hand.raised", 1, [PermissionList(Array(zip(SitePermission.supported, choices)))],
+      SettingsTile("Permissions", "hand.raised", 1, [permissions],
                    end: label("With Ask, the site has to ask first. Reload the page after you change the location.", 12, color: Style.dim)),
       SettingsTile("Cookies and site data", "trash", 1, [label("What the site keeps on this Mac, such as your sign-in.", 13)], end: clear),
       SettingsTile("All sites", "gearshape", 1, [label("The settings of the whole browser, with the permissions of every site.", 13)], end: more),
@@ -36,18 +33,17 @@ final class SiteSettingsView: BarView, OwnView {
     scroll.automaticallyAdjustsContentInsets = false
     addSubview(scroll)
     ([icon, name, address] + tiles).forEach(all.addSubview)
-    let controls: [NSControl] = choices + [clear, more]
+    let controls: [NSControl] = permissions.choices + [clear, more]
     for (control, next) in zip(controls, controls.dropFirst() + controls.prefix(1)) { control.nextKeyView = next }
-    NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: SitePermissions.changed, object: nil)
   }
   required init?(coder: NSCoder) { fatalError() }
 
   override var mouseDownCanMoveWindow: Bool { false }
   override func mouseDown(with event: NSEvent) {} // Nothing gets through to the page below
 
-  func focus() { layoutSubtreeIfNeeded(); scroll.focus(choices[0]) }
+  func focus() { layoutSubtreeIfNeeded(); scroll.focus(permissions.choices[0]) }
   func stop() {}
-  @objc func refresh() { choices.forEach { $0.show() } }
+  func refresh() { permissions.show() }
 
   override func layout() {
     super.layout()
@@ -65,25 +61,38 @@ final class SiteSettingsView: BarView, OwnView {
   }
 }
 
-/// What a site has to ask for, each with the answer at the right.
-private final class PermissionList: BarView, TilePart {
+/// What a site has to ask for, each with the answer at the right. It follows a change that is made elsewhere.
+final class PermissionList: BarView, TilePart {
   private static let row: CGFloat = 40
-  private let rows: [(icon: NSImageView, name: NSTextField, choice: ChoiceControl)]
+  private let site: String
+  private let rows: [(what: SitePermission, icon: NSImageView, name: NSTextField, choice: ChoiceControl)]
+  var choices: [ChoiceControl] { rows.map(\.choice) }
 
-  init(_ permissions: [(SitePermission, ChoiceControl)]) {
-    rows = permissions.map { what, choice in
+  init(_ site: String) {
+    self.site = site
+    let values: [Bool?] = [nil, true, false]
+    rows = SitePermission.supported.map { what in
       let icon = NSImageView()
-      icon.image = NSImage(systemSymbolName: what.symbol, accessibilityDescription: nil)
-      icon.contentTintColor = Style.text
       icon.setAccessibilityElement(false)
-      return (icon, label(what.title, 13, wraps: false), choice)
+      return (what, icon, label(what.title, 13, wraps: false), ChoiceControl(what.title, ["Ask", "Allow", "Block"], { values.firstIndex(of: SitePermissions.answer(what, for: site)) }) { SitePermissions.set(values[$0], what, for: site) })
     }
     super.init()
     for row in rows { [row.icon, row.name, row.choice].forEach(addSubview) }
+    NotificationCenter.default.addObserver(self, selector: #selector(show), name: SitePermissions.changed, object: nil)
+    show()
   }
   required init?(coder: NSCoder) { fatalError() }
   override var mouseDownCanMoveWindow: Bool { false }
   func height(_ width: CGFloat) -> CGFloat { CGFloat(rows.count) * PermissionList.row }
+
+  @objc func show() {
+    for row in rows {
+      let answer = SitePermissions.answer(row.what, for: site)
+      row.choice.show()
+      row.icon.image = NSImage(systemSymbolName: row.what.symbol(answer), accessibilityDescription: nil)
+      row.icon.contentTintColor = answer == nil ? Style.text : answer! ? Style.accentText : Style.dim
+    }
+  }
 
   override func layout() {
     super.layout()

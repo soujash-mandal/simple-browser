@@ -7,6 +7,7 @@ enum SitePermission: String, CaseIterable {
 
   var title: String { rawValue.capitalized }
   var symbol: String { self == .location ? "location" : self == .camera ? "video" : "mic" }
+  func symbol(_ answer: Bool?) -> String { answer == nil ? symbol : answer! ? symbol + ".fill" : symbol + ".slash" }
 
   /// WebKit lets the app decide on the location only from macOS 27 on. Before that, no site gets it.
   static var supported: [SitePermission] {
@@ -101,21 +102,6 @@ extension Browser {
       item.submenu = SitePermissions.menu(what, for: site)
       return item
     }
-  }
-
-  /// For the button at the start of the address field: what there is to know and to change about the site.
-  func makeSiteMenu() -> NSMenu? {
-    guard let url = webPage, let host = url.host, let site = SitePermissions.site(of: url) else { return nil }
-    let isSafe = url.scheme?.lowercased() == "https" && active.page.hasOnlySecureContent
-    let connection = NSMenuItem(title: isSafe ? "Connection Is Secure" : "Connection Is Not Secure", action: nil, keyEquivalent: "") // Without an action it is grey
-    connection.image = NSImage(systemSymbolName: isSafe ? "lock" : "lock.open", accessibilityDescription: nil)
-    let clear = ActionItem("Clear Cookies and Site Data…") { [weak self] in self?.askToClearData(of: host, in: self?.active.page) }
-    clear.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
-    let settings = ActionItem("Site Settings…") { [weak self] in self?.openSettings(of: site) }
-    settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-    let menu = NSMenu(title: "Site Permissions")
-    menu.items = [.sectionHeader(title: SitePermissions.name(of: site)), connection, .separator()] + permissionItems(for: site) + [.separator(), clear, settings]
-    return menu
   }
 
   /// Without a page, those that are open stay as they are.

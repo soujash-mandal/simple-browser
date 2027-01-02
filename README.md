@@ -80,7 +80,7 @@ Something from another site inside a page can only ask if the page lets it, and 
 macOS asks too, the first time that any site wants one of these, and it may ask again after an update of the app. For the camera and microphone, it asks before the browser does. If you said no to macOS, no site gets it until you turn it on in System Settings, under Privacy & Security.
 Clearing all history also clears these answers.
 
-The menu under the two switches also says if the connection is secure, which means that the page and everything in it came encrypted. **Clear Cookies and Site Data** there signs you out of that site only. It asks first.
+The panel under the two switches also says if the connection is secure, which means that the page and everything in it came encrypted. **Clear Cookies and Site Data** there signs you out of that site only. It asks first.
 
 ## Theme
 
