@@ -27,7 +27,7 @@ import WebKit
   var crashed: Date? // When its page last did
   var stopped = "" // The ad site that the page tried to go to
   var videos: [String: Video] = [:] // One for each frame that has one
-  var tracks: [String: Track] = [:] { didSet { view.playing = track?.playing } } // The same for what its tab can play or pause
+  var tracks: [String: Track] = [:] { didSet { (view.playing, view.hasNext) = (track?.playing, track?.hasNext == true) } } // The same for what its tab can play or pause
   var used = Date.distantPast // When it was last in front
   let download = VideoDownload()
   weak var browser: Browser?
@@ -366,7 +366,7 @@ final class BrowserWindow: NSWindow {
     tab.view.onSelect = { [weak self, weak tab] in if let tab { self?.select(tab) } }
     tab.view.onClose = { [weak self, weak tab] in if let tab { self?.closeTogether(tab) } }
     tab.view.onMute = { [weak self, weak tab] in tab?.toggleMute(); self?.update() }
-    tab.view.onPlay = { [weak tab] in if let tab { Media.togglePlay(in: tab) } }
+    tab.view.onOrder = { [weak tab] order in if let tab { Media.run(order, in: tab) } }
     tabs.append(tab)
     strip.tabs = tabs.map(\.view)
     Plugins.opened(tab)

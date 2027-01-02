@@ -548,12 +548,13 @@ final class TabView: BarView {
   let title = NSTextField(labelWithString: "New Tab")
   let icon = NSImageView()
   private(set) var sound: NSButton! // While the page makes sound, or is muted
-  private(set) var play: NSButton! // At a side, under the mouse
+  private(set) var replay: NSButton!, play: NSButton!, next: NSButton! // At a side, under the mouse
   var playing: Bool? { didSet { if playing != oldValue { showPlay() } } } // None without a video or music
+  var hasNext = false { didSet { if hasNext != oldValue { needsLayout = true } } }
   let line = BarView(Style.border) // Between two tabs that are not selected
   var address = "" // For the search at a side
   var onSelect: () -> Void = {}
-  var onClose: () -> Void = {}, onMute: () -> Void = {}, onPlay: () -> Void = {}
+  var onClose: () -> Void = {}, onMute: () -> Void = {}, onOrder: (Media.Order) -> Void = { _ in }
   private var close: CloseButton!
   private(set) var selected = false { didSet { if selected != oldValue { showState(); strip?.needsLayout = true } } }
   private var hovered = false { didSet { if hovered != oldValue { showState() } } }
@@ -573,13 +574,14 @@ final class TabView: BarView {
     title.lineBreakMode = .byTruncatingTail
     close = CloseButton("xmark", "Close Tab", self, #selector(closeClicked), size: 9)
     sound = CloseButton("speaker.wave.2.fill", "Mute Tab", self, #selector(soundClicked), size: 11)
+    replay = CloseButton("arrow.counterclockwise", "Play from the Start", self, #selector(replayClicked), size: 11)
     play = CloseButton("play.fill", "Play", self, #selector(playClicked), size: 11)
-    sound.contentTintColor = Style.text
-    play.contentTintColor = Style.text
+    next = CloseButton("forward.end.fill", "Next", self, #selector(nextClicked), size: 11)
+    for button in [sound, replay, play, next] { button?.contentTintColor = Style.text }
     sound.isHidden = true
     inside.clipsToBounds = true
     inside.autoresizingMask = [.width, .height]
-    [plate, inside, icon, title, play, sound, close, line].forEach(addSubview)
+    [plate, inside, icon, sound, title, replay, play, next, close, line].forEach(addSubview)
     setAccessibilityElement(true)
     setAccessibilityRole(.radioButton)
     inside.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
@@ -629,18 +631,23 @@ final class TabView: BarView {
     close.frame = NSRect(x: bounds.width - gap - 6 - CloseButton.side - CloseButton.around, y: middle - reach / 2, width: reach, height: reach)
     let height = title.intrinsicContentSize.height
     icon.frame = NSRect(x: isSmall ? ((bounds.width - 16) / 2).rounded(.down) : gap + Style.gap, y: middle - 8, width: 16, height: 16)
-    let left = icon.frame.maxX + Style.gap
+    var left = icon.frame.maxX + Style.gap
     var right = close.frame.minX
     isNarrow = right - left < 40 // Then the sound icon takes the place of the site's icon
     icon.isHidden = isNarrow && !sound.isHidden
     if close.isHidden { right = max(left, bounds.width - gap - Style.gap) }
-    let isPlayHidden = !position.isSide || !hovered || playing == nil || isNarrow
-    play.isHidden = isPlayHidden
     (sound as? CloseButton)?.isPlain = isNarrow
-    if isNarrow { sound.frame = icon.frame }
-    for (button, hides) in [(sound!, isNarrow || sound.isHidden), (play!, isPlayHidden)] where !hides { // Each a little wider than its sign, for the click
-      button.frame = NSRect(x: right - 9 - reach / 2, y: middle - reach / 2, width: reach, height: reach)
-      right -= 18 + Style.gap / 2
+    let step = 18 + Style.gap / 2, place = { (x: CGFloat) in NSRect(x: x - reach / 2, y: middle - reach / 2, width: reach, height: reach) } // Each a little wider than its sign, for the click
+    sound.frame = isNarrow ? icon.frame : place(left + 7)
+    if !isNarrow, !sound.isHidden { left += step }
+    // Some of the name stays. Without room for all, the first to go is replay, and then next
+    let room = !position.isSide || !hovered || playing == nil || isNarrow ? 0 : Int((right - left - 20) / step)
+    play.isHidden = room < 1
+    next.isHidden = room < 2 || !hasNext
+    replay.isHidden = room < (hasNext ? 3 : 2)
+    for button in [next!, play!, replay!] where !button.isHidden {
+      button.frame = place(right - 9)
+      right -= step
     }
     title.frame = NSRect(x: left, y: middle - height / 2, width: max(0, right - left), height: height)
     title.isHidden = isSmall || title.frame.width < 12 // Not half a letter
@@ -667,7 +674,11 @@ final class TabView: BarView {
   override var mouseDownCanMoveWindow: Bool { false }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   /// The close button takes up most of a narrow tab, so there it only closes the tab if the mouse doesn't drag it.
-  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : (isNarrow ? nil : [close, sound, play].lazy.compactMap { [self] in $0?.hitTest(convert(point, from: superview)) }.first) ?? self }
+  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : button(at: convert(point, from: superview)) ?? self }
+  /// The closest one, as they overlap a little.
+  private func button(at point: NSPoint) -> NSView? {
+    isNarrow ? nil : [close, sound, replay, play, next].compactMap { $0 }.filter { $0.hitTest(point) != nil }.min { abs($0.frame.midX - point.x) < abs($1.frame.midX - point.x) }
+  }
   private func isOnClose(_ event: NSEvent) -> Bool { close.frame.contains(convert(event.locationInWindow, from: nil)) }
   override func mouseDown(with event: NSEvent) {
     let keys = event.modifierFlags.intersection([.shift, .command])
@@ -698,7 +709,9 @@ final class TabView: BarView {
   override func accessibilityPerformPress() -> Bool { onSelect(); return true }
   @objc private func closeClicked() { onClose() }
   @objc private func soundClicked() { onMute() }
-  @objc private func playClicked() { onPlay() }
+  @objc private func replayClicked() { onOrder(.replay) }
+  @objc private func playClicked() { onOrder(.togglePlay) }
+  @objc private func nextClicked() { onOrder(.playNext) }
 }
 
 /// Where the tabs are in the window. Away from the top, the address row takes their place beside the window buttons.

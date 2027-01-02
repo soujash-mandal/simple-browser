@@ -42,6 +42,12 @@
       .sort((a, b) => a.paused - b.paused || area(b) - area(a))[0];
   }
 
+  // What the page does for the next key of a keyboard (see Media.swift), or else the button of YouTube, its Shorts or YouTube Music.
+  const ask = () => !document.dispatchEvent(new Event('simple-browser-next-ask', { cancelable: true }));
+  const findNext = () => /(^|\.)youtube\.com$/.test(location.hostname)
+    && [...document.querySelectorAll('.ytp-next-button, #navigation-button-down button, ytmusic-player-bar .next-button')]
+      .find((button) => button.getClientRects().length > 0 && !button.disabled && button.ariaDisabled !== 'true');
+
   // Where the page loaded its videos from, for sites that yt-dlp doesn't know. Lists are the ones that name the small parts of a stream.
   const address = () => location.href.split('#')[0];
   let here = address();
@@ -71,7 +77,7 @@
     const video = findVideo();
     const track = findTrack();
     const state = video ? { area: area(video), playing: !video.paused, speed: video.playbackRate, floating: isFloating(video) } : {};
-    if (track) state.track = track.paused ? 'paused' : 'playing';
+    if (track) Object.assign(state, { track: track.paused ? 'paused' : 'playing', hasNext: ask() || !!findNext() });
     const now = JSON.stringify(state);
     if (now === told && !((video || track) && again === true)) return; // Listeners pass their event here
     told = now;
@@ -144,6 +150,17 @@
     else track?.pause();
   };
 
+  globalThis.replay = () => {
+    const track = findTrack();
+    if (!track) return;
+    track.currentTime = 0;
+    track.play().catch(() => {});
+  };
+  globalThis.playNext = () => {
+    if (ask()) document.dispatchEvent(new Event('simple-browser-next'));
+    else findNext()?.click();
+  };
+
   globalThis.getSources = () => {
     const video = findVideo();
     if (!video) return null;
@@ -173,6 +190,7 @@
   // After going back, the app can clear its list just after the page is shown.
   addEventListener('pageshow', () => { look(); setTimeout(() => tell(true), 500); });
   document.addEventListener('visibilitychange', () => { told = ''; look(); });
+  document.addEventListener('simple-browser-next-changed', () => tell());
   watch(document);
   new PerformanceObserver((list) => addLoaded(list.getEntries())).observe({ type: 'resource', buffered: true });
   setInterval(look, 1000);

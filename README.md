@@ -56,7 +56,7 @@ The button with three dots at the top right has most of these in a menu, and ope
 
 **Cmd+Shift+T** opens the tab you closed last, in its old place and with its pages to go back to. Press it again for the one before. A window that you closed comes back with all its tabs. **Recently Closed** has the last ten, in the menu with three dots, in the History menu, and below the tabs when they are at the left or right. They are kept only until you quit the app or clear the history.
 
-With the tabs at the left or right, a tab with a video or music also has a button under the mouse that plays or pauses it, without going to the tab.
+With the tabs at the left or right, a tab with a video or music also has buttons under the mouse, which work without going to the tab: play it from the start, play or pause, and go to the next one. Next shows only where the site has one, as YouTube does. On a narrow tab, play from the start goes first, and then next.
 
 ## Settings
 

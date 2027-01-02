@@ -10,7 +10,27 @@ import WebKit
     source: try! String(contentsOf: Bundle.main.url(forResource: "media", withExtension: "js")!, encoding: .utf8),
     injectionTime: .atDocumentStart, forMainFrameOnly: false, in: world)
 
-  /// AdBlocker adds the script.
+  /// Runs in the page itself, where it remembers what the page does for the next key of a keyboard. media.js asks for the same. AdBlocker adds both scripts.
+  static let next = WKUserScript(source: #"""
+    (() => {
+      const { prototype } = globalThis.MediaSession ?? {};
+      if (!prototype) return;
+      let next = null;
+      prototype.setActionHandler = new Proxy(prototype.setActionHandler, {
+        apply: (run, self, args) => {
+          const result = Reflect.apply(run, self, args);
+          if (args[0] === 'nexttrack') {
+            next = args[1];
+            document.dispatchEvent(new Event('simple-browser-next-changed'));
+          }
+          return result;
+        },
+      });
+      document.addEventListener('simple-browser-next-ask', (event) => { if (next) event.preventDefault(); });
+      document.addEventListener('simple-browser-next', () => next?.({ action: 'nexttrack' }));
+    })();
+    """#, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+
   static func prepare(_ configuration: WKWebViewConfiguration) {
     configuration.userContentController.add(MediaHandler(), contentWorld: world, name: "media")
     // On the Mac, WebKit has this setting but doesn't list it. Without it, videos can't float.
@@ -22,8 +42,9 @@ import WebKit
   static func setSpeed(_ speed: Double, in tab: Tab) async -> Bool { await run("setSpeed(\(speed))", in: tab) }
   static func toggleFloat(in tab: Tab) async -> Bool { await run("toggleFloat()", in: tab) }
 
-  /// For the button on a tab. Also music, and a video that is small or hidden, as on YouTube Music.
-  static func togglePlay(in tab: Tab) { if let track = tab.track { tab.page.evaluateJavaScript("togglePlay()", in: track.frame, in: world) } }
+  /// For the buttons on a tab. Also music, and a video that is small or hidden, as on YouTube Music.
+  enum Order: String { case replay, togglePlay, playNext }
+  static func run(_ order: Order, in tab: Tab) { if let track = tab.track { tab.page.evaluateJavaScript("\(order.rawValue)()", in: track.frame, in: world) } }
 
   private static func run(_ script: String, in tab: Tab) async -> Bool { await ask(script, in: tab) { $0 as? Bool } ?? false }
 
@@ -70,7 +91,7 @@ struct Video {
 /// What a tab can play or pause, in one of its frames.
 struct Track {
   let frame: WKFrameInfo
-  let playing: Bool
+  let playing, hasNext: Bool
   let heard = Date()
 }
 
@@ -93,7 +114,7 @@ private final class MediaHandler: NSObject, WKScriptMessageHandler {
       tab.videos[id] = nil
     }
     if let track = info["track"] as? String {
-      tab.tracks[id] = Track(frame: message.frameInfo, playing: track == "playing")
+      tab.tracks[id] = Track(frame: message.frameInfo, playing: track == "playing", hasNext: info["hasNext"] as? Bool == true)
       expire(id, of: tab)
     } else {
       tab.tracks[id] = nil
